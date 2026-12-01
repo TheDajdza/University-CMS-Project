@@ -1,0 +1,180 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2cm]{geometry}
+\usepackage{booktabs,longtable,array,hyperref,xcolor,listings}
+\usepackage{graphicx}
+
+\hypersetup{colorlinks=true,urlcolor=blue,linkcolor=blue}
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{gray!8},
+  frame=single,
+  breaklines=true,
+  xleftmargin=1em,
+  framexleftmargin=1em
+}
+
+\title{Database Security Project --- Part B Evidence Report}
+\author{
+Adin Dajdzic (025639642C)\\
+Vlad Steopoaie (0256389043)\\
+Ganna Ghalwash (0256396129)\\
+Oumaima Miah (0256392808)
+}
+\date{1 December 2026}
+
+\begin{document}
+\maketitle
+
+\section{Scope and source requirements}
+This report confirms the implementation against the project instructions and the responsibilities assigned to Person B in \texttt{Instructions/Work\_split.txt}. The original project requires at least three actors, role-specific database rights, a PostgreSQL implementation, access control, encryption, testing, backup and recovery, and a final presentation.
+
+\section{Person B responsibilities and implementation status}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.40\textwidth} >{\raggedright\arraybackslash}p{0.17\textwidth} >{\raggedright\arraybackslash}p{0.33\textwidth}}
+\toprule
+Work-split requirement & Status & Implementation evidence\\
+\midrule
+\midrule
+Write a schema with tables, primary and foreign keys, uniqueness constraints, role checks and a grade range check & Done & \texttt{sql/001\_schema.sql}\\
+Populate sample data: 2 admins, 3 professors, 10 students, 5 courses, enrollments and grades & Done & \texttt{sql/003\_seed.sql}; 2 admins, 3 professors, 10 students, 5 courses, 13 enrollments and 10 grades verified\\
+Create \texttt{student\_role}, \texttt{professor\_role}, \texttt{admin\_role}, and demonstration login users & Done & \texttt{sql/002\_roles.sql}; the implementation additionally includes \texttt{auditor\_role}\\
+Revoke default PUBLIC privileges & Done & Privileges are revoked for PUBLIC on the database, schema, tables and sequences\\
+Grant privileges according to the access matrix & Done & \texttt{sql/004\_rls.sql}\\
+Implement student RLS for own grades and enrollments & Done & Student policies use \texttt{current\_app\_user\_id()}, derived from \texttt{session\_user} and \texttt{users.db\_username}\\
+Implement professor RLS for assigned courses only & Done & Policies use \texttt{professor\_teaches\_course()} and \texttt{professor\_teaches\_student()}\\
+Prevent administrators from accessing grades & Done & No administrator grants or RLS policy exist for \texttt{grades}\\
+Map database login identities to user IDs & Done & \texttt{users.db\_username} maps \texttt{student1}, \texttt{prof1}, \texttt{admin1}, and other login roles to user records\\
+Prevent wrong-role professor and student references & Done & Composite foreign keys in courses and enrollments reference \texttt{(user\_id, role)}\\
+Restrict professor access to student directory fields & Done & \texttt{student\_directory} exposes only students in the professor's assigned courses\\
+\bottomrule
+\end{longtable}
+
+\section{Security implementation summary}
+
+The database uses PostgreSQL row-level security in addition to table and column privileges. Student, professor and administrator operations are separated with group roles. The four-table implementation is supplemented by \texttt{audit\_log}, which records database operations through trigger functions. Audit entries are accessible to the auditor role, but the auditor cannot modify business tables.
+
+\subsection{Role-aware constraints}
+The schema prevents a professor role from being used as a student and vice versa through composite foreign keys combined with role CHECK constraints. Grades require both a matching enrollment and a valid 0--20 range.
+
+\subsection{Sensitive operations}
+Grade updates are limited to professors teaching the course and to professors' own identity. Students may read only own grades and enrollments. Students may update only their own contact fields. Administrators may manage users, courses and enrollments but have no grade privilege. An auditor may read the audit log and update only the \texttt{reviewed} flag.
+
+\section{Tests and evidence}
+All tests below were performed against a fresh PostgreSQL 16 container initialized from the repository SQL files.
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.35\textwidth} >{\centering\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}p{0.39\textwidth}}
+\toprule
+Test & Result & Evidence\\
+\midrule
+Student reads own grades & Pass & Student 6 returned only course 101, 103 and 105 grades\\
+Student queries another student's grades & Pass/zero rows & RLS prevented access to student 7 data\\
+Student reads another student's user record & Pass/zero rows & RLS prevented access to user 7\\
+Professor updates own-course grade & Pass & Course 101 grade was updated by professor 1\\
+Professor updates another professor's course & Pass/denied & Course 103 update affected zero rows\\
+Administrator reads grades & Pass/denied & Permission denied for table grades\\
+Administrator inserts a grade & Pass/denied & Permission denied for table grades\\
+Representative data counts & Pass & 10 students, 3 professors, 2 admins, 5 courses, 13 enrollments and 10 grades\\
+Backup and restore & Pass & Custom-format dump restored into a separate database; 10 grades recovered\\
+\bottomrule
+\end{longtable}
+
+\subsection{Evidence files}
+
+\textbf{Open terminal screenshots:}
+\begin{itemize}
+  \item \href{run:./evidence/screenshots/student_own_grades.svg}{Student own-grade result}
+  \item \href{run:./evidence/screenshots/student_cross_student.svg}{Student cross-row restriction}
+  \item \href{run:./evidence/screenshots/professor_own_update.svg}{Professor own-course update}
+  \item \href{run:./evidence/screenshots/professor_cross_update.svg}{Professor cross-course denial}
+  \item \href{run:./evidence/screenshots/admin_grade_write.svg}{Administrator grade denial}
+  \item \href{run:./evidence/screenshots/default_config.svg}{Default configuration values}
+  \item \href{run:./evidence/screenshots/seed_counts.svg}{Seed-data counts}
+  \item \href{run:./evidence/screenshots/backup_restore.svg}{Backup and restore result}
+\end{itemize}
+
+Raw command output is stored in \texttt{evidence/logs/}. The PostgreSQL custom-format backup is stored as \texttt{evidence/backups/university\_cms\_evidence.dump}.
+
+\subsection{Student own-grade output}
+\lstinputlisting[caption={Student own-grade test}]{evidence/logs/student_own_grades.txt}
+
+\subsection{Student cross-row output}
+\lstinputlisting[caption={Student attempts to access another student's grade}]{evidence/logs/student_cross_student.txt}
+
+\subsection{Professor own-course output}
+\lstinputlisting[caption={Professor update in an assigned course}]{evidence/logs/professor_own_update.txt}
+
+\subsection{Professor cross-course output}
+\lstinputlisting[caption={Professor attempts to update another professor's course}]{evidence/logs/professor_cross_update.txt}
+
+\subsection{Administrator write output}
+\lstinputlisting[caption={Administrator attempts to insert a grade}]{evidence/logs/admin_grade_write.txt}
+
+\subsection{Default configuration output}
+\lstinputlisting[caption={PostgreSQL baseline configuration}]{evidence/logs/default_config.txt}
+
+\subsection{Seed counts output}
+\lstinputlisting[caption={Representative data counts}]{evidence/logs/seed_counts.txt}
+
+\subsection{Backup and restore output}
+\lstinputlisting[caption={Custom-format PostgreSQL restore test}]{evidence/logs/backup_restore.txt}
+
+\section{Other work-split responsibilities}
+
+\subsection{Person A: Design, sensitivity and threats}
+This role was partly represented by the repository implementation but is not fully documented. The default configuration was inspected and yielded:\\[2mm]
+\begin{tabular}{ll}
+SSL & off\\
+Password encryption & \texttt{scram-sha-256}\\
+Listen addresses & \texttt{*}\\
+Log connections & off\\
+Log disconnections & off\\
+\end{tabular}
+
+Missing evidence for Person A:
+\begin{itemize}
+  \item a sensitivity classification document,
+  \item a threat table,
+  \item a threat/sensitivity update of the Part 1 database diagram,
+  \item a documented review of \texttt{pg\_hba.conf}, the superuser and public schema privileges.
+\end{itemize}
+
+\subsection{Person C: Encryption, testing, backup and recovery}
+\texttt{pgcrypto} is enabled and custom-format backup/restore scripts exist. Backup restoration was tested successfully. Remaining work assigned to Person C is:
+\begin{itemize}
+  \item enable TLS and require \texttt{hostssl} connections,
+  \item configure encrypted backups,
+  \item justify and implement encrypted sensitive-column storage if required,
+  \item configure at-rest encryption for the database volume,
+  \item document backup frequency and WAL/base-backup strategy,
+  \item test plaintext connections, injection attempts and privilege bypasses,
+  \item capture a final restore and verification procedure.
+\end{itemize}
+
+\subsection{Person D: Presentation, video, README and risks}
+Docker Compose, a README, terminal test scripts and team names are present. Missing deliverables are:
+\begin{itemize}
+  \item presentation slides,
+  \item 15-minute presentation allocation for all team members,
+  \item a two-user video demonstrating authorized and denied operations,
+  \item final ZIP archive,
+  \item a remaining-risks slide and proposed mitigations.
+\end{itemize}
+
+\section{Outstanding project risks}
+\begin{enumerate}
+  \item TLS is off in the validated container.
+  \item \texttt{pgcrypto} is enabled but no grade or personal-data value is currently encrypted.
+  \item Backups are not encrypted in the current implementation.
+  \item Demonstration passwords are stored as Docker environment or SQL literals and must be replaced in deployment.
+  \item No application layer is present, so SQL-injection behavior cannot be tested as a real web application.
+  \item Connection pooling could alter identity semantics unless transaction/session context is securely mapped to \texttt{users.db\_username}.
+  \item Administrators and database superusers remain privileged insiders and require audit and organizational controls.
+  \item Audit logs are tamper-resistant only if their privileges and storage are protected; direct database superuser access remains a residual risk.
+\end{enumerate}
+
+\section{Conclusion}
+Person B is complete with respect to the assigned schema, representative data, role setup, grants and RLS requirements. The implementation was tested for the central student, professor and administrator boundaries. Work assigned to Persons A, C and D is only partially complete and must be included before the 2 December submission.
+
+\end{document}

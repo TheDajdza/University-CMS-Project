@@ -1,0 +1,6 @@
+ student_id | course_id | grade_value 
+------------+-----------+-------------
+          6 |       101 |       17.25
+(1 row)
+
+UPDATE 1

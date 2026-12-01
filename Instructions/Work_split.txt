@@ -1,0 +1,99 @@
+Your draft gives a clear scope: PostgreSQL, 3 roles (student, professor, admin), 4 tables (users, courses, enrollments, grades), and RBAC plus row-level security. Here is the split mapped to it.
+
+## Work split
+
+### Person A: Design, sensitivity and threats (sections 2 and 3)
+- Baseline install of PostgreSQL with defaults (Docker is quickest), then review of the default config:
+  - `listen_addresses`
+  - `pg_hba.conf` (trust or md5 vs. scram-sha-256)
+  - the `postgres` superuser
+  - the `public` schema's default `CREATE` privilege
+  - logging settings
+  - SSL off by default
+- Sensitivity classification:
+  - `grades` is high, `users` (email, name) is medium to high, `enrollments` is medium, `courses` is low.
+  - Action sensitivity: updating grades and creating users are high, plain reads are lower.
+- Threat table, for example:
+  - a student reading others' grades
+  - a professor editing grades outside their courses
+  - an admin abusing privileges
+  - SQL injection from the future app
+  - sniffing without TLS
+  - stolen backups
+  - a weak default superuser
+- Update the Part 1 diagram so it shows sensitivity levels and threats.
+
+### Person B: Schema, sample data and access control implementation (sections 4 and 5)
+- Write `schema.sql` (tables, PKs/FKs, unique constraints, CHECKs on `role` and on grade range).
+- Write `seed.sql` with, say, 2 admins, 3 professors, 10 students, 5 courses, and enrollments and grades.
+- Write `roles.sql`:
+  - Create the `student_role`, `professor_role` and `admin_role` group roles plus one login user per role.
+  - Revoke the default `PUBLIC` privileges.
+  - Add GRANTs per your matrix.
+- Implement RLS policies:
+  - Students: `grades` and `enrollments` where `student_id = current user's id`.
+  - Professors: only rows for courses where `professor_id` is theirs.
+  - Admins: no grade write access.
+- Decide how a DB login maps to a `user_id`, since your draft says identities must be mapped. The simplest option is a `db_username` column in `users` and policies using `current_user`.
+
+### Person C: Encryption, testing, backup and recovery (sections 6 and 7)
+- **Encryption**
+  - In transit: enable TLS (`ssl=on`, a self-signed or step-ca cert, `hostssl` in `pg_hba.conf`).
+  - Passwords: use scram-sha-256.
+  - Sensitive columns: pgcrypto where justified, e.g. encrypting `grade_value`, or hashing if you store app credentials.
+  - At rest: volume or disk encryption (e.g. LUKS or an encrypted Docker volume), plus encrypted backups.
+- **Security tests**
+  - Student tries to read another student's grades.
+  - Professor tries to update a grade in another professor's course.
+  - Admin tries to edit a grade.
+  - Tries to bypass RLS and `SELECT` on a table without privileges.
+  - SQL injection attempts.
+  - A plaintext connection when TLS is required.
+- **Backup**
+  - Strategy: nightly `pg_dump` plus WAL archiving or periodic base backups. Justify the frequency by update rate (grades change in bursts around exam time) and sensitivity.
+  - Encrypt the backups.
+  - Demonstrate a restore: drop data, restore, verify.
+
+### Person D: Presentation, video, README and risks
+- Slides (with names and student IDs, which are also required on every submission).
+- A screen recording of two different users:
+  - e.g. `student1` sees only their own grades and is denied elsewhere, while `prof1` updates a grade in their course and is denied in another.
+- The "real-world use and remaining risks" slide:
+  - the app layer and SQL injection
+  - connection pooling breaking `current_user`-based RLS
+  - insider and admin risk
+  - key management
+  - audit logging (a good fix to propose)
+- The README (how to run: Docker Compose, scripts, test order) and the final zip.
+- Also helps B with the Docker Compose environment, because B and C both need it early.
+
+## Timeline (Dec 2 deadline)
+
+| When | Who | What |
+|---|---|---|
+| Today | B | Schema, seed data, roles (everyone depends on this) |
+| Today | A | Install, default config review, sensitivity and threat table |
+| Today | D | Slide skeleton, Docker Compose, README skeleton |
+| Today | C | Writes the test and backup scripts so they're ready |
+| Tomorrow, morning | B | RLS policies finished; hands the DB to C |
+| Tomorrow, morning | C | TLS and encryption |
+| Tomorrow, afternoon | C | Tests and backup/restore, with screenshots |
+| Tomorrow, afternoon | A | Finishes the report sections |
+| Tomorrow, evening | D | Records the video once B and C are stable |
+| Tomorrow, evening | Everyone | Review, then D zips and uploads |
+
+## Presentation (15 min, all 4 present)
+- A: DBMS, design and risks.
+- B: Access control and implementation.
+- C: Encryption, testing, backup and recovery.
+- D: Intro, video demo, and remaining risks.
+
+## Gaps in your Part 1 draft to fix
+- The `users.role` column alone doesn't stop a professor ID from being used as `student_id` or `professor_id`. Add a CHECK or trigger, as the draft mentions for Part 2.
+- Add `db_username` (or similar) to `users` so RLS has something to match `current_user` against.
+- Decide who may `INSERT` enrollments (probably admin) since students currently only read.
+- Decide whether professors can read `users` (names for their students). If so, restrict it with a view that exposes only the needed columns.
+
+I can write the `schema.sql`, `roles.sql` and RLS policies as a starting point for Person B, or the test script for Person C. Which would help most?
+
+this is better

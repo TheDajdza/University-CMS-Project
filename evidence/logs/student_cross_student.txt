@@ -1,0 +1,4 @@
+ student_id | course_id | grade_value | graded_by | graded_by_role | graded_at 
+------------+-----------+-------------+-----------+----------------+-----------
+(0 rows)
+

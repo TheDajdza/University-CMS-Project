@@ -1,0 +1,5 @@
+ students | professors | admins | courses | enrollments | grades 
+----------+------------+--------+---------+-------------+--------
+       10 |          3 |      2 |       5 |          13 |     10
+(1 row)
+

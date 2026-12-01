@@ -1,0 +1,25 @@
+ ssl 
+-----
+ off
+(1 row)
+
+ password_encryption 
+---------------------
+ scram-sha-256
+(1 row)
+
+ listen_addresses 
+------------------
+ *
+(1 row)
+
+ log_connections 
+-----------------
+ off
+(1 row)
+
+ log_disconnections 
+--------------------
+ off
+(1 row)
+
