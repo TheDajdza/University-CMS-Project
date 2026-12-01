@@ -1,0 +1,22 @@
+NOTICE:  extension "pgcrypto" already exists, skipping
+CREATE EXTENSION
+NOTICE:  relation "users" already exists, skipping
+CREATE TABLE
+NOTICE:  relation "courses" already exists, skipping
+CREATE TABLE
+NOTICE:  relation "enrollments" already exists, skipping
+CREATE TABLE
+NOTICE:  relation "grades" already exists, skipping
+CREATE TABLE
+CREATE TABLE
+NOTICE:  relation "audit_log" already exists, skipping
+CREATE FUNCTION
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+DROP TRIGGER
+CREATE TRIGGER
+CREATE VIEW

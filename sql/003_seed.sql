@@ -1,4 +1,5 @@
--- Representative data. IDs 1-2 admins, 3-5 professors, 6-15 students.
+-- Representative, rerunnable seed data. IDs 1-2 admins, 3-5 professors, 6-15 students.
+TRUNCATE TABLE grades, enrollments, courses, users, audit_log RESTART IDENTITY CASCADE;
 INSERT INTO users (user_id, db_username, full_name, email, phone, role) VALUES
  (1, 'admin1', 'Alex Admin', 'alex.admin@uni.lu', '+352 1', 'admin'),
  (2, 'admin2', 'Morgan Admin', 'morgan.admin@uni.lu', '+352 2', 'admin'),

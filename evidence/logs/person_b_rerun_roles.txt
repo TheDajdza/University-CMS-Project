@@ -1,0 +1,24 @@
+DO
+DO
+NOTICE:  role "student1" has already been granted membership in role "student_role" by role "postgres"
+GRANT ROLE
+NOTICE:  role "student2" has already been granted membership in role "student_role" by role "postgres"
+GRANT ROLE
+GRANT ROLE
+NOTICE:  role "prof1" has already been granted membership in role "professor_role" by role "postgres"
+GRANT ROLE
+NOTICE:  role "prof2" has already been granted membership in role "professor_role" by role "postgres"
+GRANT ROLE
+NOTICE:  role "prof3" has already been granted membership in role "professor_role" by role "postgres"
+GRANT ROLE
+NOTICE:  role "admin1" has already been granted membership in role "admin_role" by role "postgres"
+GRANT ROLE
+NOTICE:  role "admin2" has already been granted membership in role "admin_role" by role "postgres"
+NOTICE:  role "auditor1" has already been granted membership in role "auditor_role" by role "postgres"
+GRANT ROLE
+REVOKE
+GRANT
+REVOKE
+GRANT
+REVOKE
+REVOKE

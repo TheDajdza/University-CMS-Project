@@ -14,7 +14,7 @@ Team members:
 docker compose up -d
 ```
 
-On first startup, Docker executes `sql/001_schema.sql`, `sql/002_roles.sql`, `sql/003_seed.sql`, and `sql/004_rls.sql` in lexical order.
+On first startup, Docker executes `sql/001_schema.sql`, `sql/002_roles.sql`, `sql/003_seed.sql`, and `sql/004_rls.sql` in lexical order. The role setup is idempotent and can be reapplied. For deployment, replace the demonstration passwords in `sql/002_roles.sql` or use PostgreSQL secret management before exposing the database.
 
 Reset the database to reinstall everything:
 

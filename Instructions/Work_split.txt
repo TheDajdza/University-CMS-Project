@@ -1,99 +1,233 @@
-Your draft gives a clear scope: PostgreSQL, 3 roles (student, professor, admin), 4 tables (users, courses, enrollments, grades), and RBAC plus row-level security. Here is the split mapped to it.
+Updated status: University-CMS-Project implementation and evidence audit
+Date: 1 December 2026
 
-## Work split
+This file replaces the earlier planning-only split with the current implementation status.
+It is based on the repository state and testing against PostgreSQL 16 containers initialized
+from the SQL files in sql/.
 
-### Person A: Design, sensitivity and threats (sections 2 and 3)
-- Baseline install of PostgreSQL with defaults (Docker is quickest), then review of the default config:
-  - `listen_addresses`
-  - `pg_hba.conf` (trust or md5 vs. scram-sha-256)
-  - the `postgres` superuser
-  - the `public` schema's default `CREATE` privilege
-  - logging settings
-  - SSL off by default
-- Sensitivity classification:
-  - `grades` is high, `users` (email, name) is medium to high, `enrollments` is medium, `courses` is low.
-  - Action sensitivity: updating grades and creating users are high, plain reads are lower.
-- Threat table, for example:
-  - a student reading others' grades
-  - a professor editing grades outside their courses
-  - an admin abusing privileges
-  - SQL injection from the future app
-  - sniffing without TLS
-  - stolen backups
-  - a weak default superuser
-- Update the Part 1 diagram so it shows sensitivity levels and threats.
+## Overall status
 
-### Person B: Schema, sample data and access control implementation (sections 4 and 5)
-- Write `schema.sql` (tables, PKs/FKs, unique constraints, CHECKs on `role` and on grade range).
-- Write `seed.sql` with, say, 2 admins, 3 professors, 10 students, 5 courses, and enrollments and grades.
-- Write `roles.sql`:
-  - Create the `student_role`, `professor_role` and `admin_role` group roles plus one login user per role.
-  - Revoke the default `PUBLIC` privileges.
-  - Add GRANTs per your matrix.
-- Implement RLS policies:
-  - Students: `grades` and `enrollments` where `student_id = current user's id`.
-  - Professors: only rows for courses where `professor_id` is theirs.
-  - Admins: no grade write access.
-- Decide how a DB login maps to a `user_id`, since your draft says identities must be mapped. The simplest option is a `db_username` column in `users` and policies using `current_user`.
+DONE:
+- PostgreSQL 16 database setup through docker-compose.yml
+- Four-role RBAC implementation for students, professors, administrators, and auditors
+- Database schema, constraints, representative seed data, RLS, audit triggers,
+  rerunnable SQL initialization and complete Person B access-control tests
+- Database identity mapping through users.db_username
+- Core access-control tests and a backup/restore demonstration
+- Evidence report and terminal-style evidence in evidence/
 
-### Person C: Encryption, testing, backup and recovery (sections 6 and 7)
-- **Encryption**
-  - In transit: enable TLS (`ssl=on`, a self-signed or step-ca cert, `hostssl` in `pg_hba.conf`).
-  - Passwords: use scram-sha-256.
-  - Sensitive columns: pgcrypto where justified, e.g. encrypting `grade_value`, or hashing if you store app credentials.
-  - At rest: volume or disk encryption (e.g. LUKS or an encrypted Docker volume), plus encrypted backups.
-- **Security tests**
-  - Student tries to read another student's grades.
-  - Professor tries to update a grade in another professor's course.
-  - Admin tries to edit a grade.
-  - Tries to bypass RLS and `SELECT` on a table without privileges.
-  - SQL injection attempts.
-  - A plaintext connection when TLS is required.
-- **Backup**
-  - Strategy: nightly `pg_dump` plus WAL archiving or periodic base backups. Justify the frequency by update rate (grades change in bursts around exam time) and sensitivity.
-  - Encrypt the backups.
-  - Demonstrate a restore: drop data, restore, verify.
+PARTIALLY DONE:
+- Baseline installation/configuration review
+- Docker Compose setup
+- README and test automation
+- pgcrypto extension setup
+- Backup scripts
 
-### Person D: Presentation, video, README and risks
-- Slides (with names and student IDs, which are also required on every submission).
-- A screen recording of two different users:
-  - e.g. `student1` sees only their own grades and is denied elsewhere, while `prof1` updates a grade in their course and is denied in another.
-- The "real-world use and remaining risks" slide:
-  - the app layer and SQL injection
-  - connection pooling breaking `current_user`-based RLS
-  - insider and admin risk
-  - key management
-  - audit logging (a good fix to propose)
-- The README (how to run: Docker Compose, scripts, test order) and the final zip.
-- Also helps B with the Docker Compose environment, because B and C both need it early.
+NOT DONE:
+- TLS configuration and hostssl enforcement
+- Actual encryption of sensitive column values
+- Encrypted backups and at-rest volume encryption
+- Full security test suite, including SQL injection and plaintext connection tests
+- Backup schedule, WAL archiving or base-backup strategy
+- Presentation slides and final ZIP
+- Two-user video recording
+- Sensitivity/threat report and updated Part 1 diagram
 
-## Timeline (Dec 2 deadline)
+## Person A: Design, sensitivity and threats (sections 2 and 3)
 
-| When | Who | What |
-|---|---|---|
-| Today | B | Schema, seed data, roles (everyone depends on this) |
-| Today | A | Install, default config review, sensitivity and threat table |
-| Today | D | Slide skeleton, Docker Compose, README skeleton |
-| Today | C | Writes the test and backup scripts so they're ready |
-| Tomorrow, morning | B | RLS policies finished; hands the DB to C |
-| Tomorrow, morning | C | TLS and encryption |
-| Tomorrow, afternoon | C | Tests and backup/restore, with screenshots |
-| Tomorrow, afternoon | A | Finishes the report sections |
-| Tomorrow, evening | D | Records the video once B and C are stable |
-| Tomorrow, evening | Everyone | Review, then D zips and uploads |
+Planned responsibilities:
+- Review the baseline PostgreSQL installation and default configuration
+- Add sensitivity levels for data and actions
+- Identify threats and update the Part 1 diagram
 
-## Presentation (15 min, all 4 present)
-- A: DBMS, design and risks.
-- B: Access control and implementation.
-- C: Encryption, testing, backup and recovery.
-- D: Intro, video demo, and remaining risks.
+Implemented so far:
+- [DONE] PostgreSQL 16 baseline container was started using Docker.
+- [DONE] Docker/database setup is available through docker-compose.yml.
+- [DONE] Default settings were inspected:
+  - ssl = off
+  - password_encryption = scram-sha-256
+  - listen_addresses = *
+  - log_connections = off
+  - log_disconnections = off
+- [DONE] Evidence was captured in evidence/logs/default_config.txt and evidence/screenshots/default_config.svg.
+- [DONE] Relevant sensitive objects are visible in the implementation: users, courses,
+  enrollments, grades, and audit_log.
 
-## Gaps in your Part 1 draft to fix
-- The `users.role` column alone doesn't stop a professor ID from being used as `student_id` or `professor_id`. Add a CHECK or trigger, as the draft mentions for Part 2.
-- Add `db_username` (or similar) to `users` so RLS has something to match `current_user` against.
-- Decide who may `INSERT` enrollments (probably admin) since students currently only read.
-- Decide whether professors can read `users` (names for their students). If so, restrict it with a view that exposes only the needed columns.
+Still needed:
+- [NOT DONE] Produce a sensitivity table for grades, users, enrollments, courses, and audit_log.
+- [NOT DONE] Classify the sensitivity of reads, inserts, updates and deletes for each actor/action.
+- [NOT DONE] Produce a threat table covering cross-user grade access, cross-course grade updates,
+  administrator misuse, SQL injection, TLS sniffing, stolen backups, weak credentials,
+  and database insider activity.
+- [NOT DONE] Review pg_hba.conf, the postgres superuser, PUBLIC schema privileges, logging,
+  password policy, and SSL defaults with documented evidence.
+- [NOT DONE] Update the Part 1 diagram to show sensitivity levels and threat boundaries.
 
-I can write the `schema.sql`, `roles.sql` and RLS policies as a starting point for Person B, or the test script for Person C. Which would help most?
+## Person B: Schema, sample data and access control implementation (sections 4 and 5)
 
-this is better
+Planned responsibilities:
+- Create schema.sql with tables, keys, uniqueness constraints and CHECK constraints
+- Create representative seed data
+- Create roles and least-privilege grants
+- Implement RLS policies
+- Map database login identities to user_id values
+
+Implemented:
+- [DONE] sql/001_schema.sql created users, courses, enrollments, grades, audit_log,
+  role-aware composite foreign keys, grade range checks, unique constraints, audit triggers,
+  pgcrypto setup, and student_directory.
+- [DONE] sql/003_seed.sql created 10 students, 3 professors, 2 administrators,
+  5 courses, 13 enrollments and 10 grades.
+- [DONE] sql/002_roles.sql created student_role, professor_role, admin_role,
+  auditor_role, and demonstration login users.
+- [DONE] sql/004_rls.sql revoked/directs privileges and implemented least-privilege grants.
+- [DONE] users.db_username maps PostgreSQL login names to application/database user IDs.
+- [DONE] Student RLS restricts grades and enrollments to student_id = current_app_user_id().
+- [DONE] Professor RLS limits courses and grades to assigned-course rows.
+- [DONE] Administrator has no SELECT, INSERT, UPDATE or DELETE privilege on grades.
+- [DONE] Composite foreign keys prevent student/professor wrong-role references.
+- [DONE] Student enrollment insertion is limited to their own student_id.
+- [DONE] Student enrollment deletion is limited to their own ungraded enrollment.
+- [DONE] Auditor can read audit_log and update only reviewed.
+- [DONE] student_directory restricts professor-visible student identity fields to students
+  in the professor's assigned courses.
+- [DONE] Evidence report and role tests are stored in evidence/Part_B_Evidence_Report.tex and evidence/.
+
+Tested and confirmed:
+- [DONE] student1 sees only its own grades
+- [DONE] student1 cannot read student2's user row
+- [DONE] prof1 updates a grade in course 101
+- [DONE] prof1 cannot update course 103, assigned to prof2
+- [DONE] admin1 cannot read or insert grades
+- [DONE] RLS initialization succeeded on fresh PostgreSQL 16 containers
+
+Remaining Person B work:
+- [DONE] Student contact-field update policies are implemented and tested.
+  Role columns are not included in student update grants.
+- [DONE] Explicit tests cover enrollment insertion, enrollment deletion, graded-enrollment
+  protection, auditor audit-log access, auditor reviewed updates and cross-actor denials.
+- [DONE] Explicit tests cover student grade/user/audit-log restrictions and professor
+  cross-course restrictions.
+- [DONE] Demonstration passwords are isolated in the role setup file and clearly identified
+  as demonstration credentials. They can be replaced in sql/002_roles.sql before deployment;
+  no production passwords are committed.
+- [DONE] All Person B SQL files are rerunnable: tables/triggers/views use repeat-safe definitions,
+  seed data is truncated before reseeding, RLS policies are dropped and recreated, and
+  role creation/alteration is idempotent.
+- [DONE] The exact role names are documented as student_role, professor_role, admin_role,
+  auditor_role, and the demonstration login roles student1, student2, prof1, prof2,
+  prof3, admin1, admin2 and auditor1.
+
+## Person C: Encryption, testing, backup and recovery (sections 6 and 7)
+
+Planned responsibilities:
+- Enable encryption in transit
+- Identify sensitive data for column-level encryption
+- Configure password encryption and at-rest protection
+- Implement security tests
+- Implement backup, retention, restore and recovery
+
+Implemented:
+- [DONE] pgcrypto extension is enabled in sql/001_schema.sql.
+- [DONE] PostgreSQL password encryption was inspected and uses scram-sha-256.
+- [DONE] scripts/backup.sh creates a custom-format pg_dump backup.
+- [DONE] scripts/restore.sh restores a dump into university_cms_restore.
+- [DONE] scripts/test_access_control.sh covers central student/professor/administrator boundaries.
+- [DONE] A custom-format backup was created and restored successfully into a separate database;
+  10 restored grades were verified.
+- [DONE] Backup evidence is stored in evidence/backups/university_cms_evidence.dump.
+- [DONE] Restore output is stored in evidence/logs/backup_restore.txt.
+
+Still needed:
+- [NOT DONE] Enable TLS and ssl=on with a certificate/key pair.
+- [NOT DONE] Configure pg_hba.conf with hostssl-only rules for remote/database connections.
+- [NOT DONE] Test and demonstrate a plaintext connection being rejected when TLS is required.
+- [NOT DONE] Encrypt sensitive grade values or justify why PostgreSQL RLS and volume protection
+  are sufficient instead of column-level encryption.
+- [NOT DONE] Integrate an explicit pgp_sym_encrypt/pgp_sym_decrypt pattern only if the team
+  chooses reversible column encryption. Key material must not be committed to the repository.
+- [NOT DONE] Configure at-rest encryption for the Docker volume or host storage.
+- [NOT DONE] Encrypt backup files and document backup key management.
+- [NOT DONE] Configure nightly pg_dump, WAL archiving or periodic base backups.
+- [NOT DONE] Choose and document backup retention, update frequency and recovery objectives.
+- [NOT DONE] Test SQL injection attempts against the parameterized application interface or psql.
+  A database-only implementation cannot itself demonstrate application SQL injection.
+- [NOT DONE] Test direct bypass attempts such as SELECT after table-level privilege removal,
+  cross-course updates, own-course restrictions and user-table access.
+- [NOT DONE] Test plaintext connection rejection and role authentication failures.
+- [NOT DONE] Produce screenshots or terminal logs for every final security test.
+- [NOT DONE] Demonstrate the full destructive recovery procedure on a disposable database,
+  including comparison of row counts and key data after restore.
+
+## Person D: Presentation, video, README and risks
+
+Planned responsibilities:
+- Prepare slides with all names and student IDs
+- Record interactions as two different users
+- Explain real-world use and remaining risks
+- Finalize README and create submission ZIP
+- Help Person B with Docker and final evidence
+
+Implemented:
+- [DONE] docker-compose.yml starts PostgreSQL with initialization SQL and backup volume.
+- [DONE] README.md contains team names, startup instructions, demonstration accounts,
+  access-test instructions and backup/restore instructions.
+- [DONE] evidence/README.md documents evidence locations.
+- [DONE] Part_B_Evidence_Report.tex documents implementation and evidence.
+- [DONE] Evidence screenshots and backup artifacts are available.
+
+Still needed:
+- [NOT DONE] Create final presentation slides.
+- [NOT DONE] Include names and student IDs on every slide/submission document where required.
+- [NOT DONE] Record a video using at least two roles.
+- [NOT DONE] Demonstrate at least one successful and one denied operation in the video.
+- [NOT DONE] Explain a real-world university/CMS usage scenario.
+- [NOT DONE] Explain remaining risks: application SQL injection, connection pooling and identity
+  mapping, TLS/key management, backup theft, privileged insiders, audit-log integrity,
+  weak demonstration credentials and superuser abuse.
+- [NOT DONE] Add proposed mitigations for each remaining risk.
+- [NOT DONE] Verify scripts and paths before packaging.
+- [NOT DONE] Create and test the Moodle submission ZIP containing slides, video and materials.
+
+## Evidence collected
+
+- Evidence report: evidence/Part_B_Evidence_Report.tex
+- Raw logs: evidence/logs/
+- SVG screenshots: evidence/screenshots/
+- PostgreSQL backup: evidence/backups/university_cms_evidence.dump
+- Evidence guide: evidence/README.md
+
+Important: the SVG files are terminal-rendered evidence rather than real browser screenshots.
+The team should replace or supplement them with actual terminal/database screenshots and video
+captured during the final demonstration if the instructors expect visual submissions.
+
+## Updated timeline for submission
+
+Before submission:
+1. Person A: finish sensitivity/threat analysis and update the database diagram.
+2. Person C: add TLS, encrypted backup/volume requirements and the remaining tests.
+3. Person B: verify the remaining enrollment, auditor and privilege-bypass cases.
+4. Person D: create slides, record the two-user video and assemble the ZIP.
+5. Everyone: perform a final end-to-end test and review names/student IDs in all deliverables.
+
+## Presentation assignments
+
+- Person A: chosen DBMS, database design, sensitivity and risk analysis
+- Person B: schema, RBAC, RLS and implementation demonstration
+- Person C: encryption, testing, backup and recovery
+- Person D: introduction, two-user video, real-world use, remaining risks and final conclusions
+
+## Remaining submission checklist
+
+- [ ] Sensitivity and threat document
+- [ ] Updated Part 1 diagram
+- [ ] TLS-enabled database configuration
+- [ ] Column or at-rest encryption decision and implementation
+- [ ] Encrypted backup strategy
+- [ ] Complete security test log
+- [ ] Restore demonstration and verification evidence
+- [ ] Final presentation slides
+- [ ] Two-user video recording
+- [ ] Updated README
+- [ ] Final ZIP archive
+- [ ] Names and student IDs in all submission documents and slides

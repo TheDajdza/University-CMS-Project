@@ -1,4 +1,24 @@
 -- Enable RLS and least-privilege grants.
+-- Policy definitions are dropped first so this file can be re-applied safely.
+DROP POLICY IF EXISTS users_student_select ON users;
+DROP POLICY IF EXISTS users_student_update ON users;
+DROP POLICY IF EXISTS users_professor_select ON users;
+DROP POLICY IF EXISTS users_admin_all ON users;
+DROP POLICY IF EXISTS courses_student_select ON courses;
+DROP POLICY IF EXISTS courses_professor_select ON courses;
+DROP POLICY IF EXISTS courses_admin_all ON courses;
+DROP POLICY IF EXISTS enrollments_student_select ON enrollments;
+DROP POLICY IF EXISTS enrollments_student_insert ON enrollments;
+DROP POLICY IF EXISTS enrollments_student_delete ON enrollments;
+DROP POLICY IF EXISTS enrollments_professor_select ON enrollments;
+DROP POLICY IF EXISTS enrollments_admin_all ON enrollments;
+DROP POLICY IF EXISTS grades_student_select ON grades;
+DROP POLICY IF EXISTS grades_professor_select ON grades;
+DROP POLICY IF EXISTS grades_professor_insert ON grades;
+DROP POLICY IF EXISTS grades_professor_update ON grades;
+DROP POLICY IF EXISTS audit_auditor_select ON audit_log;
+DROP POLICY IF EXISTS audit_auditor_update ON audit_log;
+
 CREATE OR REPLACE FUNCTION current_app_user_id()
 RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public AS $$

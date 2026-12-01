@@ -1,7 +1,7 @@
 -- University CMS database schema
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     user_id integer PRIMARY KEY,
     db_username text NOT NULL UNIQUE,
     full_name text NOT NULL,
@@ -11,7 +11,7 @@ CREATE TABLE users (
     UNIQUE (user_id, role)
 );
 
-CREATE TABLE courses (
+CREATE TABLE IF NOT EXISTS courses (
     course_id integer PRIMARY KEY,
     course_code text NOT NULL UNIQUE,
     title text NOT NULL,
@@ -20,7 +20,7 @@ CREATE TABLE courses (
     FOREIGN KEY (professor_id, professor_role) REFERENCES users (user_id, role)
 );
 
-CREATE TABLE enrollments (
+CREATE TABLE IF NOT EXISTS enrollments (
     student_id integer NOT NULL,
     course_id integer NOT NULL,
     student_role text NOT NULL DEFAULT 'student' CHECK (student_role = 'student'),
@@ -30,7 +30,7 @@ CREATE TABLE enrollments (
     FOREIGN KEY (course_id) REFERENCES courses (course_id)
 );
 
-CREATE TABLE grades (
+CREATE TABLE IF NOT EXISTS grades (
     student_id integer NOT NULL,
     course_id integer NOT NULL,
     grade_value numeric(5,2) NOT NULL CHECK (grade_value >= 0 AND grade_value <= 20),
@@ -42,7 +42,7 @@ CREATE TABLE grades (
     FOREIGN KEY (graded_by, graded_by_role) REFERENCES users (user_id, role)
 );
 
-CREATE TABLE audit_log (
+CREATE TABLE IF NOT EXISTS audit_log (
     log_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     db_username text NOT NULL,
     action text NOT NULL,
@@ -64,16 +64,20 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS users_audit_trg ON users;
 CREATE TRIGGER users_audit_trg AFTER INSERT OR UPDATE OR DELETE ON users
 FOR EACH ROW EXECUTE FUNCTION audit_sensitive_change();
+DROP TRIGGER IF EXISTS courses_audit_trg ON courses;
 CREATE TRIGGER courses_audit_trg AFTER INSERT OR UPDATE OR DELETE ON courses
 FOR EACH ROW EXECUTE FUNCTION audit_sensitive_change();
+DROP TRIGGER IF EXISTS enrollments_audit_trg ON enrollments;
 CREATE TRIGGER enrollments_audit_trg AFTER INSERT OR UPDATE OR DELETE ON enrollments
 FOR EACH ROW EXECUTE FUNCTION audit_sensitive_change();
+DROP TRIGGER IF EXISTS grades_audit_trg ON grades;
 CREATE TRIGGER grades_audit_trg AFTER INSERT OR UPDATE OR DELETE ON grades
 FOR EACH ROW EXECUTE FUNCTION audit_sensitive_change();
 
-CREATE VIEW student_directory AS
+CREATE OR REPLACE VIEW student_directory AS
 SELECT DISTINCT u.user_id, u.full_name, u.email, u.phone
 FROM users u
 JOIN enrollments e ON e.student_id = u.user_id
