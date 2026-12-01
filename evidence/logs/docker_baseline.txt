@@ -1,0 +1,148 @@
+Docker Engine: 29.8.2
+Image: postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+
+=== stock PostgreSQL 16 Alpine container ===
+Null display is "(null)".
+Server identity
+    database    | inspecting_role | server_version
+----------------+-----------------+----------------
+ university_cms | postgres        | 16.16
+(1 row)
+
+Configuration
+           name           |               setting                |       source
+--------------------------+--------------------------------------+--------------------
+ hba_file                 | /var/lib/postgresql/data/pg_hba.conf | override
+ listen_addresses         | *                                    | configuration file
+ log_connections          | off                                  | default
+ log_destination          | stderr                               | default
+ log_disconnections       | off                                  | default
+ log_statement            | none                                 | default
+ logging_collector        | off                                  | default
+ password_encryption      | scram-sha-256                        | default
+ port                     | 5432                                 | default
+ shared_preload_libraries | (empty)                              | default
+ ssl                      | off                                  | default
+(11 rows)
+
+Authentication rules in file order
+ line_number | type  |   database    | user_name |  address  |                 netmask                 |  auth_method  | error
+-------------+-------+---------------+-----------+-----------+-----------------------------------------+---------------+--------
+         117 | local | {all}         | {all}     | (null)    | (null)                                  | trust         | (null)
+         119 | host  | {all}         | {all}     | 127.0.0.1 | 255.255.255.255                         | trust         | (null)
+         121 | host  | {all}         | {all}     | ::1       | ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff | trust         | (null)
+         124 | local | {replication} | {all}     | (null)    | (null)                                  | trust         | (null)
+         125 | host  | {replication} | {all}     | 127.0.0.1 | 255.255.255.255                         | trust         | (null)
+         126 | host  | {replication} | {all}     | ::1       | ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff | trust         | (null)
+         128 | host  | {all}         | {all}     | all       | (null)                                  | scram-sha-256 | (null)
+(7 rows)
+
+Role attributes and password expiry
+ rolname  | rolcanlogin | rolsuper | rolcreaterole | rolcreatedb | rolbypassrls | rolvaliduntil
+----------+-------------+----------+---------------+-------------+--------------+---------------
+ postgres | t           | t        | t             | t           | t            | (null)
+(1 row)
+
+Database and public schema privileges
+    datname     |  owner   | datacl
+----------------+----------+--------
+ university_cms | postgres | (null)
+(1 row)
+
+ nspname |       owner       |                            nspacl
+---------+-------------------+---------------------------------------------------------------
+ public  | pg_database_owner | {pg_database_owner=UC/pg_database_owner,=U/pg_database_owner}
+(1 row)
+
+
+=== project PostgreSQL 16 Alpine container ===
+Assigned-course grade update from a real professor login
+ authenticated_role | executing_role
+--------------------+----------------
+ prof1              | prof1
+(1 row)
+
+UPDATE 1
+Null display is "(null)".
+Server identity
+    database    | inspecting_role | server_version
+----------------+-----------------+----------------
+ university_cms | postgres        | 16.16
+(1 row)
+
+Configuration
+           name           |               setting                |       source
+--------------------------+--------------------------------------+--------------------
+ hba_file                 | /var/lib/postgresql/data/pg_hba.conf | override
+ listen_addresses         | *                                    | configuration file
+ log_connections          | off                                  | default
+ log_destination          | stderr                               | default
+ log_disconnections       | off                                  | default
+ log_statement            | none                                 | default
+ logging_collector        | off                                  | default
+ password_encryption      | scram-sha-256                        | default
+ port                     | 5432                                 | default
+ shared_preload_libraries | (empty)                              | default
+ ssl                      | off                                  | default
+(11 rows)
+
+Authentication rules in file order
+ line_number | type  |   database    | user_name |  address  |                 netmask                 |  auth_method  | error
+-------------+-------+---------------+-----------+-----------+-----------------------------------------+---------------+--------
+         117 | local | {all}         | {all}     | (null)    | (null)                                  | trust         | (null)
+         119 | host  | {all}         | {all}     | 127.0.0.1 | 255.255.255.255                         | trust         | (null)
+         121 | host  | {all}         | {all}     | ::1       | ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff | trust         | (null)
+         124 | local | {replication} | {all}     | (null)    | (null)                                  | trust         | (null)
+         125 | host  | {replication} | {all}     | 127.0.0.1 | 255.255.255.255                         | trust         | (null)
+         126 | host  | {replication} | {all}     | ::1       | ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff | trust         | (null)
+         128 | host  | {all}         | {all}     | all       | (null)                                  | scram-sha-256 | (null)
+(7 rows)
+
+Role attributes and password expiry
+ rolname  | rolcanlogin | rolsuper | rolcreaterole | rolcreatedb | rolbypassrls | rolvaliduntil
+----------+-------------+----------+---------------+-------------+--------------+---------------
+ admin1   | t           | f        | f             | f           | f            | (null)
+ auditor1 | t           | f        | f             | f           | f            | (null)
+ postgres | t           | t        | t             | t           | t            | (null)
+ prof1    | t           | f        | f             | f           | f            | (null)
+ student1 | t           | f        | f             | f           | f            | (null)
+(5 rows)
+
+Database and public schema privileges
+    datname     |  owner   |                                                         datacl
+----------------+----------+-------------------------------------------------------------------------------------------------------------------------
+ university_cms | postgres | {postgres=CTc/postgres,student_role=c/postgres,professor_role=c/postgres,admin_role=c/postgres,auditor_role=c/postgres}
+(1 row)
+
+ nspname |       owner       |                                                                                    nspacl
+---------+-------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ public  | pg_database_owner | {pg_database_owner=UC/pg_database_owner,student_role=U/pg_database_owner,professor_role=U/pg_database_owner,admin_role=U/pg_database_owner,auditor_role=U/pg_database_owner}
+(1 row)
+
+Project table ownership and row-level security
+   relname   |  owner   | relrowsecurity | relforcerowsecurity
+-------------+----------+----------------+---------------------
+ audit_log   | postgres | t              | t
+ courses     | postgres | t              | t
+ enrollments | postgres | t              | t
+ grades      | postgres | t              | t
+ users       | postgres | t              | t
+(5 rows)
+
+Design differences
+ professor_can_read_login_column | admin_can_select_grades | admin_can_delete_users | admin_can_create_course_triggers
+---------------------------------+-------------------------+------------------------+----------------------------------
+ t                               | f                       | t                      | t
+(1 row)
+
+Audit trigger and grade payload observations
+ trigger_function_owner | security_definer
+------------------------+------------------
+ postgres               | t
+(1 row)
+
+ action | db_username | entries | with_grade_value
+--------+-------------+---------+------------------
+ INSERT | postgres    |      10 |               10
+ UPDATE | postgres    |       1 |                1
+(2 rows)

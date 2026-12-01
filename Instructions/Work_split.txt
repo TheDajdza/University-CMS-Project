@@ -15,9 +15,9 @@ DONE:
 - Database identity mapping through users.db_username
 - Core access-control tests and a backup/restore demonstration
 - Evidence report and terminal-style evidence in evidence/
+- Baseline installation and configuration review against fresh PostgreSQL 16 containers
 
 PARTIALLY DONE:
-- Baseline installation/configuration review
 - Docker Compose setup
 - README and test automation
 - pgcrypto extension setup
@@ -31,14 +31,13 @@ NOT DONE:
 - Backup schedule, WAL archiving or base-backup strategy
 - Presentation slides and final ZIP
 - Two-user video recording
-- Sensitivity/threat report and updated Part 1 diagram
 
 ## Person A: Design, sensitivity and threats (sections 2 and 3)
 
 Planned responsibilities:
 - Review the baseline PostgreSQL installation and default configuration
 - Add sensitivity levels for data and actions
-- Identify threats and update the Part 1 diagram
+- Identify threats and update the Part 1 diagrams
 
 Implemented so far:
 - [DONE] PostgreSQL 16 baseline container was started using Docker.
@@ -53,15 +52,20 @@ Implemented so far:
 - [DONE] Relevant sensitive objects are visible in the implementation: users, courses,
   enrollments, grades, and audit_log.
 
-Still needed:
-- [NOT DONE] Produce a sensitivity table for grades, users, enrollments, courses, and audit_log.
-- [NOT DONE] Classify the sensitivity of reads, inserts, updates and deletes for each actor/action.
-- [NOT DONE] Produce a threat table covering cross-user grade access, cross-course grade updates,
-  administrator misuse, SQL injection, TLS sniffing, stolen backups, weak credentials,
-  and database insider activity.
-- [NOT DONE] Review pg_hba.conf, the postgres superuser, PUBLIC schema privileges, logging,
-  password policy, and SSL defaults with documented evidence.
-- [NOT DONE] Update the Part 1 diagram to show sensitivity levels and threat boundaries.
+Deliverables:
+- [DONE] evidence/design_and_threats.md classifies the five main objects and
+  the sensitivity of reads, inserts, updates and deletes for each project actor.
+- [DONE] The report covers cross-student grade access, cross-course grade writes,
+  administrator misuse, SQL injection, network interception, stolen backups, weak
+  credentials, privileged insiders, and audit disclosure and attribution.
+- [DONE] The report reviews pg_hba.conf, the postgres superuser, PUBLIC schema
+  privileges, logging, password policy and SSL defaults. The fresh Docker comparison
+  is in evidence/logs/docker_baseline.txt and the native cross-check is in
+  evidence/logs/native_baseline.txt. Both use evidence/baseline_inspection.sql.
+- [DONE] evidence/database_access_diagram.svg updates Part 1 Figure 1 to show role
+  operations, data sensitivity and threat boundaries.
+- [DONE] evidence/entity_relationship_diagram.svg updates Part 1 Figure 2 to show
+  the implemented entities and relationships in Chen notation.
 
 ## Person B: Schema, sample data and access control implementation (sections 4 and 5)
 
@@ -91,7 +95,7 @@ Implemented:
 - [DONE] Auditor can read audit_log and update only reviewed.
 - [DONE] student_directory restricts professor-visible student identity fields to students
   in the professor's assigned courses.
-- [DONE] Evidence report and role tests are stored in evidence/Part_B_Evidence_Report.tex and evidence/.
+- [DONE] Evidence report and role tests are stored in evidence/access_control_report.tex and evidence/.
 
 Tested and confirmed:
 - [DONE] student1 sees only its own grades
@@ -173,7 +177,7 @@ Implemented:
 - [DONE] README.md contains team names, startup instructions, demonstration accounts,
   access-test instructions and backup/restore instructions.
 - [DONE] evidence/README.md documents evidence locations.
-- [DONE] Part_B_Evidence_Report.tex documents implementation and evidence.
+- [DONE] access_control_report.tex documents implementation and evidence.
 - [DONE] Evidence screenshots and backup artifacts are available.
 
 Still needed:
@@ -191,7 +195,7 @@ Still needed:
 
 ## Evidence collected
 
-- Evidence report: evidence/Part_B_Evidence_Report.tex
+- Evidence report: evidence/access_control_report.tex
 - Raw logs: evidence/logs/
 - SVG screenshots: evidence/screenshots/
 - PostgreSQL backup: evidence/backups/university_cms_evidence.dump
@@ -204,7 +208,7 @@ captured during the final demonstration if the instructors expect visual submiss
 ## Updated timeline for submission
 
 Before submission:
-1. Person A: finish sensitivity/threat analysis and update the database diagram.
+1. Person A: include the completed design and threat analysis and diagrams in the final materials.
 2. Person C: add TLS, encrypted backup/volume requirements and the remaining tests.
 3. Person B: verify the remaining enrollment, auditor and privilege-bypass cases.
 4. Person D: create slides, record the two-user video and assemble the ZIP.
@@ -219,8 +223,8 @@ Before submission:
 
 ## Remaining submission checklist
 
-- [ ] Sensitivity and threat document
-- [ ] Updated Part 1 diagram
+- [x] Sensitivity and threat document
+- [x] Updated Part 1 diagrams
 - [ ] TLS-enabled database configuration
 - [ ] Column or at-rest encryption decision and implementation
 - [ ] Encrypted backup strategy

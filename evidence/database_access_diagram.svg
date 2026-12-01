@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780" role="img" aria-labelledby="title description">
+  <title id="title">Database access and action sensitivity by role</title>
+  <desc id="description">Each actor has a separate set of arrows to permitted tables only. The arrows give the CRUD operations, their L1 to L3 sensitivities, and their scope. Three callouts show risks at the connection, superuser, and backup boundaries.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 7" refX="7" refY="3.5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L8 3.5L0 7Z" fill="#234c71"/>
+    </marker>
+    <marker id="risk-arrow" viewBox="0 0 8 7" refX="7" refY="3.5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L8 3.5L0 7Z" fill="#995d31"/>
+    </marker>
+    <style>
+      text { font-family: "Times New Roman", Times, serif; text-anchor: middle; fill: #171717; }
+      .name { font-size: 19px; font-weight: bold; }
+      .role-name { font-size: 18px; font-weight: bold; }
+      .action { font-size: 17px; font-weight: bold; }
+      .label { font-size: 16px; }
+      .scope { font-size: 15px; }
+      .data-level { font-size: 14px; }
+      .actor { fill: #e8f0f8; stroke: #7591ad; }
+      .database { fill: #e6f4ea; stroke: #66a16d; }
+      .table { fill: #fcf2dc; stroke: #c79153; }
+      .permission { fill: #f7fafc; stroke: #9eb4c6; }
+      .boundary { fill: none; stroke: #66a16d; stroke-dasharray: 6 4; }
+      .risk { fill: #fff2e6; stroke: #b88050; }
+      .branch, .allowed, .risk-link { fill: none; stroke-width: 1.5; }
+      .branch, .allowed { stroke: #234c71; }
+      .allowed { marker-end: url(#arrow); }
+      .risk-link { stroke: #995d31; stroke-dasharray: 5 4; marker-end: url(#risk-arrow); }
+    </style>
+  </defs>
+  <rect width="1200" height="780" fill="#fff"/>
+
+  <g aria-label="Threats at the connection and privileged access boundaries">
+    <rect class="risk" x="20" y="15" width="302" height="65" rx="4"/>
+    <text class="name" x="171" y="41">Connection boundary</text>
+    <text class="label" x="171" y="63">TLS off · interception risk</text>
+    <path class="risk-link" d="M322 48H352"/>
+    <rect class="database" x="356" y="15" width="488" height="65" rx="4"/>
+    <text class="name" x="600" y="41">POSTGRESQL</text>
+    <text class="label" x="600" y="63">pg_hba.conf · role and column grants · row-level security</text>
+    <rect class="risk" x="878" y="15" width="302" height="65" rx="4"/>
+    <text class="name" x="1029" y="41">Privileged access</text>
+    <text class="label" x="1029" y="63">Superusers can bypass RLS</text>
+    <path class="risk-link" d="M878 48H848"/>
+    <path class="allowed" d="M600 80V105"/>
+  </g>
+
+  <rect class="boundary" x="20" y="109" width="1160" height="534" rx="5"/>
+  <text class="name" x="119" y="157">ROLE</text>
+  <g aria-label="Tables and stored data sensitivity">
+    <rect class="table" x="218" y="126" width="186" height="50" rx="3"/>
+    <text class="name" x="311" y="147">USERS</text>
+    <text class="label" x="311" y="166">L3</text>
+    <rect class="table" x="408" y="126" width="186" height="50" rx="3"/>
+    <text class="name" x="501" y="147">COURSES</text>
+    <text class="data-level" x="501" y="166">L1 catalogue · L2 assignment</text>
+    <rect class="table" x="598" y="126" width="186" height="50" rx="3"/>
+    <text class="name" x="691" y="147">ENROLLMENTS</text>
+    <text class="label" x="691" y="166">L2</text>
+    <rect class="table" x="788" y="126" width="186" height="50" rx="3"/>
+    <text class="name" x="881" y="147">GRADES</text>
+    <text class="label" x="881" y="166">L3</text>
+    <rect class="table" x="978" y="126" width="186" height="50" rx="3"/>
+    <text class="name" x="1071" y="147">AUDIT_LOG</text>
+    <text class="label" x="1071" y="166">L3</text>
+  </g>
+
+  <g id="student" aria-label="Student access">
+    <rect class="actor" x="37" y="183" width="164" height="36" rx="4"/>
+    <text class="role-name" x="119" y="207">STUDENT</text>
+    <path class="branch" d="M201 201H881"/>
+    <g data-table="users">
+      <path class="allowed" d="M311 201V222"/>
+      <rect class="permission" x="218" y="225" width="186" height="66" rx="3"/>
+      <text class="action" x="311" y="246">R/U L3</text>
+      <text class="scope" x="311" y="265">Own profile</text>
+      <text class="scope" x="311" y="282">U name and contact only</text>
+    </g>
+    <g data-table="courses">
+      <path class="allowed" d="M501 201V222"/>
+      <rect class="permission" x="408" y="225" width="186" height="66" rx="3"/>
+      <text class="action" x="501" y="246">R L1/L2</text>
+      <text class="scope" x="501" y="265">All courses</text>
+    </g>
+    <g data-table="enrollments">
+      <path class="allowed" d="M691 201V222"/>
+      <rect class="permission" x="598" y="225" width="186" height="66" rx="3"/>
+      <text class="action" x="691" y="246">C/R/D L2</text>
+      <text class="scope" x="691" y="265">Own enrollments</text>
+      <text class="scope" x="691" y="282">D ungraded only</text>
+    </g>
+    <g data-table="grades">
+      <path class="allowed" d="M881 201V222"/>
+      <rect class="permission" x="788" y="225" width="186" height="66" rx="3"/>
+      <text class="action" x="881" y="246">R L3</text>
+      <text class="scope" x="881" y="265">Own grades only</text>
+    </g>
+  </g>
+
+  <g id="professor" aria-label="Professor access">
+    <rect class="actor" x="37" y="296" width="164" height="36" rx="4"/>
+    <text class="role-name" x="119" y="320">PROFESSOR</text>
+    <path class="branch" d="M201 314H881"/>
+    <g data-table="users">
+      <path class="allowed" d="M311 314V335"/>
+      <rect class="permission" x="218" y="338" width="186" height="66" rx="3"/>
+      <text class="action" x="311" y="359">R L3</text>
+      <text class="scope" x="311" y="378">Full student profiles</text>
+      <text class="scope" x="311" y="395">Assigned courses only</text>
+    </g>
+    <g data-table="courses">
+      <path class="allowed" d="M501 314V335"/>
+      <rect class="permission" x="408" y="338" width="186" height="66" rx="3"/>
+      <text class="action" x="501" y="359">R L1/L2</text>
+      <text class="scope" x="501" y="378">Assigned courses only</text>
+    </g>
+    <g data-table="enrollments">
+      <path class="allowed" d="M691 314V335"/>
+      <rect class="permission" x="598" y="338" width="186" height="66" rx="3"/>
+      <text class="action" x="691" y="359">R L2</text>
+      <text class="scope" x="691" y="378">Assigned courses only</text>
+    </g>
+    <g data-table="grades">
+      <path class="allowed" d="M881 314V335"/>
+      <rect class="permission" x="788" y="338" width="186" height="66" rx="3"/>
+      <text class="action" x="881" y="359">C/R/U L3</text>
+      <text class="scope" x="881" y="378">Assigned courses only</text>
+      <text class="scope" x="881" y="395">C/U enrolled, own grader ID</text>
+    </g>
+  </g>
+
+  <g id="administrator" aria-label="Administrator access">
+    <rect class="actor" x="37" y="409" width="164" height="36" rx="4"/>
+    <text class="role-name" x="119" y="433">ADMINISTRATOR</text>
+    <path class="branch" d="M201 427H691"/>
+    <g data-table="users">
+      <path class="allowed" d="M311 427V448"/>
+      <rect class="permission" x="218" y="451" width="186" height="72" rx="3"/>
+      <text class="action" x="311" y="474">C/R/U/D L3</text>
+      <text class="scope" x="311" y="495">All accounts and mappings</text>
+    </g>
+    <g data-table="courses">
+      <path class="allowed" d="M501 427V448"/>
+      <rect class="permission" x="408" y="451" width="186" height="72" rx="3"/>
+      <text class="action" x="501" y="473">R L1/L2 · C/D L3</text>
+      <text class="scope" x="501" y="494">U catalogue L2</text>
+      <text class="scope" x="501" y="512">U professor assignment L3</text>
+    </g>
+    <g data-table="enrollments">
+      <path class="allowed" d="M691 427V448"/>
+      <rect class="permission" x="598" y="451" width="186" height="72" rx="3"/>
+      <text class="action" x="691" y="473">C/R L2 · D L3</text>
+      <text class="scope" x="691" y="494">U status L2</text>
+      <text class="scope" x="691" y="512">U student/course link L3</text>
+    </g>
+  </g>
+
+  <g id="auditor" aria-label="Auditor access">
+    <rect class="actor" x="37" y="522" width="164" height="36" rx="4"/>
+    <text class="role-name" x="119" y="546">AUDITOR</text>
+    <path class="branch" d="M201 540H1071"/>
+    <g data-table="audit_log">
+      <path class="allowed" d="M1071 540V561"/>
+      <rect class="permission" x="978" y="564" width="186" height="66" rx="3"/>
+      <text class="action" x="1071" y="585">R/U L3</text>
+      <text class="scope" x="1071" y="604">R events and snapshots</text>
+      <text class="scope" x="1071" y="621">U reviewed flag only</text>
+    </g>
+  </g>
+
+  <g aria-label="Threat at the storage boundary">
+    <path class="risk-link" d="M600 643V659"/>
+    <rect class="risk" x="352" y="663" width="496" height="53" rx="4"/>
+    <text class="name" x="600" y="685">Storage boundary</text>
+    <text class="label" x="600" y="705">A stolen backup or volume can expose L3 records</text>
+  </g>
+  <text class="label" x="600" y="741">C Insert · R Read · U Update · D Delete</text>
+  <text class="label" x="600" y="764">L1 Routine · L2 Confidential · L3 Restricted</text>
+</svg>

@@ -15,7 +15,7 @@
   framexleftmargin=1em
 }
 
-\title{Database Security Project --- Part B Evidence Report}
+\title{Database Security Project --- Access Control and Database Setup}
 \author{
 Adin Dajdzic (025639642C)\\
 Vlad Steopoaie (0256389043)\\
@@ -28,9 +28,9 @@ Oumaima Miah (0256392808)
 \maketitle
 
 \section{Scope and source requirements}
-This report confirms the implementation against the project instructions and the responsibilities assigned to Person B in \texttt{Instructions/Work\_split.txt}. The original project requires at least three actors, role-specific database rights, a PostgreSQL implementation, access control, encryption, testing, backup and recovery, and a final presentation.
+This report documents the implementation of sections 4 and 5, Access Control and Database Setup. The original project requires at least three actors, role-specific database rights, a PostgreSQL implementation, access control, encryption, testing, backup and recovery, and a final presentation.
 
-\section{Person B responsibilities and implementation status}
+\section{Implementation requirements and status}
 
 \begin{longtable}{>{\raggedright\arraybackslash}p{0.40\textwidth} >{\raggedright\arraybackslash}p{0.17\textwidth} >{\raggedright\arraybackslash}p{0.33\textwidth}}
 \toprule
@@ -120,10 +120,10 @@ Raw command output is stored in \texttt{evidence/logs/}. The PostgreSQL custom-f
 \subsection{Backup and restore output}
 \lstinputlisting[caption={Custom-format PostgreSQL restore test}]{evidence/logs/backup_restore.txt}
 
-\section{Other work-split responsibilities}
+\section{Related project requirements}
 
-\subsection{Person A: Design, sensitivity and threats}
-This role was partly represented by the repository implementation but is not fully documented. The default configuration was inspected and yielded:\\[2mm]
+\subsection{Design, sensitivity and threats}
+The default configuration used in the access-control tests yielded:\\[2mm]
 \begin{tabular}{ll}
 SSL & off\\
 Password encryption & \texttt{scram-sha-256}\\
@@ -132,16 +132,13 @@ Log connections & off\\
 Log disconnections & off\\
 \end{tabular}
 
-Missing evidence for Person A:
-\begin{itemize}
-  \item a sensitivity classification document,
-  \item a threat table,
-  \item a threat/sensitivity update of the Part 1 database diagram,
-  \item a documented review of \texttt{pg\_hba.conf}, the superuser and public schema privileges.
-\end{itemize}
+The baseline review, sensitivity classification and threat assessment are in
+\texttt{evidence/design\_and\_threats.md}. The revised Part 1 figures are
+\texttt{evidence/database\_access\_diagram.svg} and
+\texttt{evidence/entity\_relationship\_diagram.svg}.
 
-\subsection{Person C: Encryption, testing, backup and recovery}
-\texttt{pgcrypto} is enabled and custom-format backup/restore scripts exist. Backup restoration was tested successfully. Remaining work assigned to Person C is:
+\subsection{Encryption, testing, backup and recovery}
+\texttt{pgcrypto} is enabled and custom-format backup/restore scripts exist. Backup restoration was tested successfully. The remaining work includes the following tasks.
 \begin{itemize}
   \item enable TLS and require \texttt{hostssl} connections,
   \item configure encrypted backups,
@@ -152,7 +149,7 @@ Missing evidence for Person A:
   \item capture a final restore and verification procedure.
 \end{itemize}
 
-\subsection{Person D: Presentation, video, README and risks}
+\subsection{Presentation, video, README and risks}
 Docker Compose, a README, terminal test scripts and team names are present. Missing deliverables are:
 \begin{itemize}
   \item presentation slides,
@@ -175,6 +172,6 @@ Docker Compose, a README, terminal test scripts and team names are present. Miss
 \end{enumerate}
 
 \section{Conclusion}
-Person B is complete with respect to the assigned schema, representative data, role setup, grants and RLS requirements. The implementation was tested for the central student, professor and administrator boundaries. Work assigned to Persons A, C and D is only partially complete and must be included before the 2 December submission.
+The schema, representative data, roles, grants, and row-level security are in place. The access-control tests covered student, professor, administrator, and auditor boundaries. The design and threat analysis accompanies this report. Encryption, additional security and recovery testing, and the final presentation materials remain for the 2 December submission.
 
 \end{document}

@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="770" viewBox="0 0 1140 770" role="img" aria-labelledby="title description">
+  <title id="title">University CMS entity relationship diagram</title>
+  <desc id="description">Chen diagram with the four user roles, the identifying relationships for enrollments and grades, the professor who grades each grade, and all audit log fields. All cardinalities are shown as minimum and maximum. The dashed review link shows what auditors may do.</desc>
+  <defs>
+    <style>
+      text { font-family: "Times New Roman", Times, serif; text-anchor: middle; fill: #171717; }
+      .name { font-size: 19px; font-weight: bold; }
+      .label { font-size: 17px; }
+      .key { text-decoration: underline; }
+      .entity { fill: #e7f2f2; stroke: #387c80; stroke-width: 1.4; }
+      .inner { fill: none; stroke: #387c80; stroke-width: 1.2; }
+      .attribute { fill: #fcf2dc; stroke: #c79153; stroke-width: 1.2; }
+      .relationship { fill: #fff; stroke: #535353; stroke-width: 1.3; }
+      .isa { fill: #fff; stroke: #6861ba; stroke-width: 1.3; }
+      .edge, .review { fill: none; stroke: #535353; stroke-width: 1.3; }
+      .review { stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+  <rect width="1140" height="770" fill="#fff"/>
+
+  <g class="edge">
+    <!-- User attributes and role specialization -->
+    <path d="M110 56L570 118 M294 56L570 118 M478 56L570 118 M662 56L570 118 M846 56L570 118 M1030 56L570 118"/>
+    <path d="M570 156v22 M570 222v22 M140 261v-17h775v17 M412 244v17 M660 244v17"/>
+    <!-- The weak enrollment participates in ENROLLS and FOR -->
+    <path d="M140 299v34 M137 390v60 M143 390v60 M227 467h20 M227 473h20 M330 470h15"/>
+    <!-- Each course is taught by one professor -->
+    <path d="M412 299v34 M409 390v60 M415 390v60"/>
+    <!-- Each grade belongs to an enrollment and has one professor as its grader -->
+    <path d="M140 490v36 M137 583v49 M143 583v49 M475 299v22h126v331H486 M225 648h120 M225 656h120"/>
+    <!-- Course, enrollment, and grade attributes -->
+    <path d="M195 490l36 20 M480 470h23 M397 490l-13 30 M433 490l83 38 M116 672v34 M181 672l55 39"/>
+    <!-- Audit metadata and payload -->
+    <path d="M915 490L690 510 M915 490L702 566 M915 490L760 623 M915 490L900 648 M915 490L1027 623 M915 490L1075 566 M915 490L1070 510"/>
+  </g>
+  <path class="review" d="M915 299v34 M915 391v59"/>
+
+  <g aria-label="User and role types">
+    <ellipse class="attribute" cx="110" cy="40" rx="59" ry="16"/>
+    <ellipse class="attribute" cx="294" cy="40" rx="66" ry="16"/>
+    <ellipse class="attribute" cx="478" cy="40" rx="60" ry="16"/>
+    <ellipse class="attribute" cx="662" cy="40" rx="59" ry="16"/>
+    <ellipse class="attribute" cx="846" cy="40" rx="59" ry="16"/>
+    <ellipse class="attribute" cx="1030" cy="40" rx="59" ry="16"/>
+    <text class="label key" x="110" y="46">user_id</text>
+    <text class="label" x="294" y="46">db_username</text>
+    <text class="label" x="478" y="46">full_name</text>
+    <text class="label" x="662" y="46">email</text>
+    <text class="label" x="846" y="46">phone</text>
+    <text class="label" x="1030" y="46">role</text>
+    <rect class="entity" x="492" y="118" width="156" height="38"/>
+    <text class="name" x="570" y="144">USER</text>
+    <path class="isa" d="M570 178L602 222H538Z"/>
+    <text class="label" x="570" y="213">ISA</text>
+    <rect class="entity" x="56" y="261" width="168" height="38"/>
+    <rect class="entity" x="330" y="261" width="164" height="38"/>
+    <rect class="entity" x="568" y="261" width="184" height="38"/>
+    <rect class="entity" x="831" y="261" width="168" height="38"/>
+    <text class="name" x="140" y="287">STUDENT</text>
+    <text class="name" x="412" y="287">PROFESSOR</text>
+    <text class="name" x="660" y="287">ADMINISTRATOR</text>
+    <text class="name" x="915" y="287">AUDITOR</text>
+  </g>
+
+  <g id="enrolls" aria-label="One student per enrollment, zero or more enrollments per student">
+    <path class="relationship" d="M140 333L213 362L140 391L67 362Z"/>
+    <path class="relationship" d="M140 338L201 362L140 386L79 362Z"/>
+    <text class="label" x="140" y="368">ENROLLS</text>
+    <text class="label" x="171" y="322">(0,N)</text>
+    <text class="label" x="171" y="440">(1,1)</text>
+  </g>
+  <g id="teaches" aria-label="One professor per course, zero or more courses per professor">
+    <path class="relationship" d="M412 333L485 362L412 391L339 362Z"/>
+    <text class="label" x="412" y="368">TEACHES</text>
+    <text class="label" x="443" y="322">(0,N)</text>
+    <text class="label" x="443" y="440">(1,1)</text>
+  </g>
+  <g id="reviews" aria-label="Auditors may review any number of audit entries, and any number of auditors may review an entry">
+    <path class="relationship" d="M915 333L988 362L915 391L842 362Z"/>
+    <text class="label" x="915" y="368">REVIEWS</text>
+    <text class="label" x="948" y="322">(0,N)</text>
+    <text class="label" x="948" y="440">(0,N)</text>
+  </g>
+
+  <g aria-label="Enrollment, course and audit log entities">
+    <rect class="entity" x="53" y="450" width="174" height="40"/>
+    <rect class="inner" x="57" y="454" width="166" height="32"/>
+    <rect class="entity" x="345" y="450" width="135" height="40"/>
+    <rect class="entity" x="831" y="450" width="168" height="40"/>
+    <text class="name" x="140" y="477">ENROLLMENT</text>
+    <text class="name" x="412.5" y="477">COURSE</text>
+    <text class="name" x="915" y="477">AUDIT_LOG</text>
+  </g>
+  <g id="for-course" aria-label="One course per enrollment, zero or more enrollments per course">
+    <path class="relationship" d="M286 443L330 470L286 497L242 470Z"/>
+    <path class="relationship" d="M286 448L322 470L286 492L250 470Z"/>
+    <text class="label" x="286" y="476">FOR</text>
+    <text class="label" x="247" y="440">(1,1)</text>
+    <text class="label" x="330" y="440">(0,N)</text>
+  </g>
+
+  <g aria-label="Enrollment and course attributes">
+    <ellipse class="attribute" cx="250" cy="520" rx="46" ry="16"/>
+    <text class="label" x="250" y="526">status</text>
+    <ellipse class="attribute" cx="548" cy="470" rx="45" ry="16"/>
+    <text class="label key" x="548" y="476">course_id</text>
+    <ellipse class="attribute" cx="379" cy="534" rx="60" ry="16"/>
+    <text class="label" x="379" y="540">course_code</text>
+    <ellipse class="attribute" cx="543" cy="534" rx="43" ry="16"/>
+    <text class="label" x="543" y="540">title</text>
+  </g>
+
+  <g id="receives" aria-label="One enrollment per grade, zero or one grade per enrollment">
+    <path class="relationship" d="M140 526L215 555L140 584L65 555Z"/>
+    <path class="relationship" d="M140 531L203 555L140 579L77 555Z"/>
+    <text class="label" x="140" y="561">RECEIVES</text>
+    <text class="label" x="172" y="515">(0,1)</text>
+    <text class="label" x="172" y="622">(1,1)</text>
+  </g>
+  <g id="grades" aria-label="One professor per grade, zero or more grades per professor">
+    <path class="relationship" d="M410 623L486 652L410 681L334 652Z"/>
+    <text class="label" x="410" y="658">GRADES</text>
+    <text class="label" x="525" y="312">(0,N)</text>
+    <text class="label" x="261" y="641">(1,1)</text>
+  </g>
+  <g aria-label="Grade and its attributes">
+    <rect class="entity" x="55" y="632" width="170" height="40"/>
+    <rect class="inner" x="59" y="636" width="162" height="32"/>
+    <text class="name" x="140" y="659">GRADE</text>
+    <ellipse class="attribute" cx="116" cy="722" rx="59" ry="16"/>
+    <text class="label" x="116" y="728">grade_value</text>
+    <ellipse class="attribute" cx="255" cy="722" rx="54" ry="16"/>
+    <text class="label" x="255" y="728">graded_at</text>
+  </g>
+
+  <g aria-label="Audit log attributes">
+    <ellipse class="attribute" cx="690" cy="510" rx="49" ry="16"/>
+    <text class="label key" x="690" y="516">log_id</text>
+    <ellipse class="attribute" cx="702" cy="566" rx="49" ry="16"/>
+    <text class="label" x="702" y="572">action</text>
+    <ellipse class="attribute" cx="760" cy="623" rx="60" ry="16"/>
+    <text class="label" x="760" y="629">table_name</text>
+    <ellipse class="attribute" cx="900" cy="648" rx="65" ry="16"/>
+    <text class="label" x="900" y="654">db_username</text>
+    <ellipse class="attribute" cx="1027" cy="623" rx="58" ry="16"/>
+    <text class="label" x="1027" y="629">record_key</text>
+    <ellipse class="attribute" cx="1075" cy="566" rx="55" ry="16"/>
+    <text class="label" x="1075" y="572">event_time</text>
+    <ellipse class="attribute" cx="1070" cy="510" rx="51" ry="16"/>
+    <text class="label" x="1070" y="516">reviewed</text>
+  </g>
+
+  <text class="label" x="725" y="721">(min,max) per entity · double lines show total participation</text>
+  <text class="label" x="725" y="745">Dashed REVIEWS shows permission. The database stores a review flag.</text>
+</svg>
