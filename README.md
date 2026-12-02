@@ -9,8 +9,6 @@ University of Luxembourg · Database Security
 | Ganna Ghalwash | 0256396129 |
 | Oumaima Miah | 0256392808 |
 
-[Project instructions](Instructions/DBSec_Project_2026.pdf) · [Original Part 1 design](Instructions/Database_Project.pdf) · [Evidence guide](evidence/README.md)
-
 ## Part 1
 
 ### 1 Scenario & DBMS Selection
@@ -19,7 +17,7 @@ University of Luxembourg · Database Security
 
 **Choice of DBMS.** We selected PostgreSQL 16, a free, open-source relational DBMS. Keys and constraints preserve the relationships between students, courses, enrollments, and grades. PostgreSQL roles, column privileges, and row-level security let us define which actions each actor can perform on specific rows.
 
-**Diagram of users, objects and actions.** The access diagram shows each role's permitted tables, the sensitivity of data and actions, and threats at the connection, superuser, and storage boundaries. The entity relationship diagram shows how the records are linked in the implemented schema. [Original Part 1 design](Instructions/Database_Project.pdf) · [Figure 1. Database access](diagrams/database_access_diagram.svg) · [Figure 2. Entity relationships](diagrams/entity_relationship_diagram.svg)
+**Diagram of users, objects and actions.** The original Part 1 design is in [additional/Database_Project.pdf](additional/Database_Project.pdf). The access diagram shows each role's permitted tables, the sensitivity of data and actions, and threats at the connection, superuser, and storage boundaries. The entity relationship diagram shows how the records are linked in the implemented schema. [Figure 1. Database access](diagrams/database_access_diagram.svg) · [Figure 2. Entity relationships](diagrams/entity_relationship_diagram.svg)
 
 ## Part 2
 
@@ -30,7 +28,7 @@ We performed a baseline installation with the default configuration using the of
 - Both containers listened on all interfaces inside Docker. TLS and connection and disconnection logging were off. PostgreSQL used SCRAM-SHA-256 for password verifiers.
 - The default `pg_hba.conf` contained local and loopback `trust` rules followed by a general SCRAM host rule. We reviewed the `postgres` superuser, password policy, and default `PUBLIC` privileges, then verified the project's revocations and role grants.
 
-[Docker configuration evidence](evidence/logs/docker_baseline.txt) · [Inspection SQL](evidence/baseline_inspection.sql) · [Detailed configuration review](evidence/design_and_threats.md)
+[Docker configuration evidence](evidence/logs/docker_baseline.txt) · [Detailed configuration review](additional/design_and_threats.md)
 
 ### 3 Design and Threats
 
@@ -42,7 +40,7 @@ We reworked the design to include the sensitivity of the stored data and of the 
 | Confidential | Enrollment records and professor assignments, including scoped reads and ordinary enrollment changes |
 | Restricted | Grades, user profiles, login mappings, and audit snapshots, including grade changes, course cancellation, teaching reassignments, access deactivation, and audit review |
 
-We used the design and the default configuration review to identify threats. The assessment covers cross-student grade access, cross-course grade changes, administrator misuse, SQL injection in an application, network interception, stolen backups, weak credentials, privileged insiders, and audit disclosure or misattribution. The Docker suite verifies that the audit log attributes a grade change by `prof1` to that login. Auditors can read grade values in stored row snapshots, which are encrypted with a key only the auditor role can use. [Full data and action classification and threat assessment](evidence/design_and_threats.md) · [Access-control test output](evidence/logs/access_control_tests.txt)
+We used the design and the default configuration review to identify threats. The assessment covers cross-student grade access, cross-course grade changes, administrator misuse, SQL injection in an application, network interception, stolen backups, weak credentials, privileged insiders, and audit disclosure or misattribution. The Docker suite verifies that the audit log attributes a grade change by `prof1` to that login. Auditors can read grade values in stored row snapshots, which are encrypted with a key only the auditor role can use. [Full data and action classification and threat assessment](additional/design_and_threats.md) · [Access-control test output](evidence/logs/access_control_tests.txt)
 
 ### 4 Access Control
 
@@ -56,7 +54,7 @@ We use PostgreSQL group roles and grants for role-based access control. Student 
 | Administrator · `admin_role` | Manage users, courses, professor assignments, and enrollments. Cancel courses and deactivate student access at graduation. Delete users, courses, and enrollments where foreign keys permit. Grade-table access is denied. |
 | Auditor · `auditor_role` | Read audit events and update the `reviewed` flag. |
 
-The `student_directory` view exposes selected fields for students in a professor's assigned courses. Professors also have a base-table grant that exposes full user rows within that scope. Administrators have only `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on users, courses, and enrollments. [Roles](sql/002_roles.sql) · [Grants and policies](sql/004_rls.sql) · [Access-control report](evidence/access_control_report.tex)
+The `student_directory` view exposes selected fields for students in a professor's assigned courses. Professors also have a base-table grant that exposes full user rows within that scope. Administrators have only `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on users, courses, and enrollments. [Roles](sql/002_roles.sql) · [Grants and policies](sql/004_rls.sql)
 
 #### Course cancellation and graduation
 
@@ -119,9 +117,9 @@ We identified grades, personal information, audit snapshots, and backups as data
 - **In transit.** TLS 1.3 is required. [`pg_hba.conf`](docker/pg_hba.conf) accepts TCP only as `hostssl` and rejects every plaintext connection. The superuser cannot log in over the network, and the port is bound to `127.0.0.1`.
 - **Columns.** `pgcrypto` encrypts phone numbers and audit-log row snapshots with AES-256 in triggers, using two separate keys. The keys are Docker secrets, never stored in the database or its dumps. Only the auditor can decrypt audit snapshots. Grades stay in a `numeric` column protected by RLS; the design document explains why.
 - **Passwords and backups.** Password verifiers use SCRAM-SHA-256, including on the local socket. Archived WAL is encrypted with GnuPG AES-256.
-- **Volume.** Volume encryption is a host setting (BitLocker, Device encryption or LUKS); the procedure is documented.
+- **Volume.** Volume encryption is a host setting (BitLocker, Device encryption or LUKS).
 
-[Encryption and key management](evidence/encryption_and_backup.md#6-encryption) · [Schema and encryption functions](sql/001_schema.sql) · [Hardened configuration](evidence/logs/hardened_config.txt) · [Sensitivity analysis](evidence/design_and_threats.md#stored-data-sensitivity)
+[Schema and encryption functions](sql/001_schema.sql) · [Hardened configuration](evidence/logs/hardened_config.txt) · [Sensitivity analysis](additional/design_and_threats.md#stored-data-sensitivity)
 
 ### 7 Testing
 
@@ -146,7 +144,7 @@ bash scripts/test_pitr.sh
 bash scripts/test_web.sh
 ```
 
-**Fuzzing demo.** [`test_fuzz.sh`](scripts/test_fuzz.sh) generates hostile inputs from two grammars in [`fuzz/`](fuzz/) with [Fandango](https://fandango-fuzzer.github.io/), sends them to the website as `student1` and checks 10 selected rules. It runs on a disposable copy of the stack, never on the demo database. In the recorded run 9 rules held and 1 broke; see the [evidence](evidence/encryption_and_backup.md#fuzzing-demo).
+**Fuzzing demo.** [`test_fuzz.sh`](scripts/test_fuzz.sh) generates hostile inputs from two grammars in [`fuzz/`](fuzz/README.md) with [Fandango](https://fandango-fuzzer.github.io/), sends them to the website as `student1` and checks 10 selected rules. It runs on a disposable copy of the stack, never on the demo database. In the recorded run 9 rules held and 1 broke.
 
 ```bash
 python -m pip install fandango-fuzzer     # once
@@ -175,13 +173,13 @@ bash scripts/backup/weekly_backup.sh   # weekly full backup
 bash scripts/backup/daily_backup.sh    # daily differential backup
 ```
 
-WAL is archived continuously and encrypted, with a segment forced at least every 5 minutes, so the data-loss window (RPO) is 5 minutes; the restore-time target (RTO) is under 1 hour. A restore needs the backup passphrase and both column-encryption keys, which must be kept separately from the backups. [`restore.sh`](scripts/restore.sh) restores a logical dump into a separate database and is used by the restore drill in the test suite; it also accepts the original unencrypted sample dump (`evidence/backups/university_cms_evidence.dump`), with a warning.
+WAL is archived continuously and encrypted, with a segment forced at least every 5 minutes, so the data-loss window (RPO) is 5 minutes; the restore-time target (RTO) is under 1 hour. A restore needs the backup passphrase and both column-encryption keys, which must be kept separately from the backups. [`restore.sh`](scripts/restore.sh) restores a logical dump into a separate database and is used by the restore drill in the test suite.
 
-[Backup strategy and recovery procedures](evidence/encryption_and_backup.md#backup-strategy) · [WAL archiving](docker/archive_wal.sh) · [Backup scripts](scripts/backup/README.md)
+[WAL archiving](docker/archive_wal.sh) · [Backup scripts](scripts/backup/README.md)
 
 ## Presentation
 
-In a real university portal, a student would sign in to add a course or check a grade, and the professor assigned to that course would enter or correct the mark. The database enforces the record boundaries described above. The design report explains the risks that would remain in that deployment and how they could be addressed. [Design and threats](evidence/design_and_threats.md#threat-assessment)
+In a real university portal, a student would sign in to add a course or check a grade, and the professor assigned to that course would enter or correct the mark. The database enforces the record boundaries described above. The design report in [additional/design_and_threats.md](additional/design_and_threats.md) explains the risks that would remain in a real deployment and how they could be addressed.
 
 ### Demo web interface
 
@@ -199,21 +197,9 @@ Open <http://localhost:8080> and sign in with a demonstration account.
   - Professors see the roster of their own courses and set grades.
   - Administrators manage teaching assignments and enrollments, cancel or reopen courses, and mark students as graduated.
   - The auditor reads the decrypted audit trail and marks entries as reviewed.
-- **Built for the video.** Each dashboard has a "Try something you are not allowed to do" panel with one-click forbidden actions. A database-activity panel lists every statement with PostgreSQL's answer (rows affected, or the exact error). The parameterised course search can be tried with an injection payload, and an SQL console runs anything you type as the signed-in user.
+- **Forbidden actions, one click away.** Each dashboard has a "Try something you are not allowed to do" panel with one-click forbidden actions. A database-activity panel lists every statement with PostgreSQL's answer (rows affected, or the exact error). The parameterised course search can be tried with an injection payload, and an SQL console runs anything you type as the signed-in user.
 - **Safeguards.** All form queries are parameterised. Forms carry CSRF tokens, the session cookie is `HttpOnly` and `SameSite=Strict`, a strict Content-Security-Policy is set, and the container runs as a non-root user.
 - **Demo only.** The SQL console and the sign-in buttons that contain demo passwords are for demonstration and must not exist in a production application.
 
-[Web application](web/app.py) · [Web smoke test](scripts/test_web.sh) · [Recorded web test](evidence/logs/web_smoke_test.txt)
+[Web application](web/app.py) · [Recorded web test](evidence/recordings/demo.mp4)
 
-A suggested video script for two users:
-1. Sign in as `student1`. Show their own grades, then press "Give myself 20/20" (denied) and "Read everyone's grades" (only their own rows come back).
-2. Sign in as `prof1` in a private window or a different browser (normal windows of one browser share the sign-in cookie). Set a DBS101 grade (allowed), try 25 (CHECK constraint) and try student 13 in course 103 (row-level security).
-3. Sign in as `auditor1`. Both previous users' actions appear under their own names, with decrypted snapshots.
-4. Optionally, sign in as `admin1`, cancel NET202 and mark Sam Student (`student2`) as graduated. `student1` then sees the course as cancelled and cannot enroll, and `student2` sees no records, while `prof1` still sees Sam in the roster. Reopen the course and reactivate the student afterwards.
-
-- Use the DBMS choice, design diagram, risks, access control, encryption status, and test and recovery evidence for the 15-minute presentation. Every team member presents.
-- Prepare the final slides and record interactions as two different users to demonstrate the access restrictions.
-
-## Submission
-
-Submit one ZIP per team on Moodle by **2 December 2026** with the presentation slides, video recording, and companion materials. Include the team members' names and student IDs. The source code, configuration, README, design report, diagrams, and evidence are in the repository. The final slides, video, and ZIP remain to be prepared. [Project instructions](Instructions/DBSec_Project_2026.pdf)
