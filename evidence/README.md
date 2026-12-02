@@ -1,6 +1,6 @@
 # Evidence folder
 
-The design report classifies data and actions and documents the threats. Both figures follow the format of the original Part 1 submission. [Design and threat assessment](design_and_threats.md) · [Figure 1. Database access](database_access_diagram.svg) · [Figure 2. Entity relationships](entity_relationship_diagram.svg)
+The design report classifies data and actions and documents the threats. Both figures follow the format of the original Part 1 submission. [Design and threat assessment](design_and_threats.md) · [Figure 1. Database access](database_access_diagram.svg) · [Figure 2. Entity relationships](entity_relationship_diagram.svg) · [Role assignments and grants](role_grants.svg) · [Row-level security policies](row_level_security.svg)
 
 The Docker baseline compares fresh stock and project PostgreSQL 16 containers. The native inspection independently records configuration, grants, and audit observations. [Docker baseline](logs/docker_baseline.txt) · [Native PostgreSQL baseline](logs/native_baseline.txt) · [Inspection SQL](baseline_inspection.sql)
 
