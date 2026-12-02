@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title description">
+  <title id="title">Role-based access control: login assignments and grants</title>
+  <desc id="description">Summary of PostgreSQL group roles, assigned login accounts, and table or column privileges.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f4f7fb; }
+      .ink { fill: #172b4d; font-family: Arial, Helvetica, sans-serif; }
+      .muted { fill: #52657f; font-family: Arial, Helvetica, sans-serif; }
+      .white { fill: #fff; font-family: Arial, Helvetica, sans-serif; }
+      .card { fill: #fff; stroke: #d7e0eb; stroke-width: 2; }
+      .header { fill: #12355b; }
+      .head2 { fill: #1d4e79; }
+      .divider { stroke: #d7e0eb; stroke-width: 2; }
+      .role { font-size: 25px; font-weight: 700; }
+      .body { font-size: 22px; }
+      .small { font-size: 18px; }
+      .mono { font-family: "DejaVu Sans Mono", monospace; }
+    </style>
+  </defs>
+  <rect class="bg" width="1600" height="900"/>
+  <rect class="header" width="1600" height="145"/>
+  <text x="64" y="68" class="white" font-size="42" font-weight="700">ROLE-BASED ACCESS CONTROL</text>
+  <text x="66" y="111" class="white" font-size="23">Login accounts inherit action and column privileges from group roles.</text>
+
+  <rect x="64" y="185" width="1472" height="58" rx="10" class="head2"/>
+  <text x="90" y="223" class="white" font-size="20" font-weight="700">GROUP ROLE / LOGIN ASSIGNMENTS</text>
+  <text x="650" y="223" class="white" font-size="20" font-weight="700">TABLE / COLUMN GRANTS</text>
+
+  <rect x="64" y="255" width="1472" height="128" rx="10" class="card"/>
+  <rect x="64" y="255" width="10" height="128" rx="5" fill="#2582c4"/>
+  <text x="90" y="297" class="ink role">student_role</text>
+  <text x="90" y="337" class="muted small mono">student1, student2</text>
+  <text x="90" y="366" class="muted small">Group role: NOLOGIN</text>
+  <line x1="615" y1="271" x2="615" y2="367" class="divider"/>
+  <text x="650" y="295" class="ink body">Users: read profile fields; update name, email, phone</text>
+  <text x="650" y="332" class="ink body">Courses: read · Enrollments: read, add, delete</text>
+  <text x="650" y="369" class="ink body">Grades: read</text>
+
+  <rect x="64" y="395" width="1472" height="128" rx="10" class="card"/>
+  <rect x="64" y="395" width="10" height="128" rx="5" fill="#7758c8"/>
+  <text x="90" y="437" class="ink role">professor_role</text>
+  <text x="90" y="477" class="muted small mono">prof1, prof2, prof3</text>
+  <text x="90" y="506" class="muted small">Group role: NOLOGIN</text>
+  <line x1="615" y1="411" x2="615" y2="507" class="divider"/>
+  <text x="650" y="435" class="ink body">Users, courses, enrollments: read</text>
+  <text x="650" y="472" class="ink body">Grades: read; insert specified fields</text>
+  <text x="650" y="509" class="ink body">Update grade_value only · student_directory: read</text>
+
+  <rect x="64" y="535" width="1472" height="128" rx="10" class="card"/>
+  <rect x="64" y="535" width="10" height="128" rx="5" fill="#e58a22"/>
+  <text x="90" y="577" class="ink role">admin_role</text>
+  <text x="90" y="617" class="muted small mono">admin1, admin2</text>
+  <text x="90" y="646" class="muted small">Group role: NOLOGIN</text>
+  <line x1="615" y1="551" x2="615" y2="647" class="divider"/>
+  <text x="650" y="583" class="ink body">Users, courses, enrollments:</text>
+  <text x="650" y="623" class="ink body">SELECT, INSERT, UPDATE, DELETE</text>
+  <text x="650" y="651" class="ink body" font-weight="700">Grades: no grant</text>
+
+  <rect x="64" y="675" width="1472" height="128" rx="10" class="card"/>
+  <rect x="64" y="675" width="10" height="128" rx="5" fill="#25a06a"/>
+  <text x="90" y="717" class="ink role">auditor_role</text>
+  <text x="90" y="757" class="muted small mono">auditor1</text>
+  <text x="90" y="786" class="muted small">Group role: NOLOGIN</text>
+  <line x1="615" y1="691" x2="615" y2="787" class="divider"/>
+  <text x="650" y="731" class="ink body">Audit log: read; update reviewed only</text>
+  <text x="650" y="773" class="muted body">No direct insert or delete</text>
+
+  <rect x="64" y="821" width="1472" height="52" rx="10" fill="#e6eef7"/>
+  <text x="88" y="854" class="ink" font-size="18">PUBLIC privileges revoked · project roles receive database CONNECT and schema USAGE · details: sql/002_roles.sql, sql/004_rls.sql</text>
+</svg>

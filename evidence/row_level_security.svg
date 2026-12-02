@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title description">
+  <title id="title">Row-level security policy summary</title>
+  <desc id="description">Summary of which database rows each role may access or change under PostgreSQL row-level security.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f4f7fb; }
+      .ink { fill: #172b4d; font-family: Arial, Helvetica, sans-serif; }
+      .muted { fill: #52657f; font-family: Arial, Helvetica, sans-serif; }
+      .white { fill: #fff; font-family: Arial, Helvetica, sans-serif; }
+      .card { fill: #fff; stroke: #d7e0eb; stroke-width: 2; }
+      .header { fill: #12355b; }
+      .head2 { fill: #1d4e79; }
+      .divider { stroke: #d7e0eb; stroke-width: 2; }
+      .role { font-size: 24px; font-weight: 700; }
+      .body { font-size: 22px; }
+      .small { font-size: 18px; }
+    </style>
+  </defs>
+  <rect class="bg" width="1600" height="900"/>
+  <rect class="header" width="1600" height="145"/>
+  <text x="64" y="68" class="white" font-size="42" font-weight="700">ROW-LEVEL SECURITY (RLS)</text>
+  <text x="66" y="111" class="white" font-size="23">RLS limits which records each role can see or change.</text>
+
+  <rect x="64" y="170" width="1472" height="65" rx="12" fill="#e6eef7"/>
+  <text x="88" y="198" class="ink" font-size="19" font-weight="700">IDENTITY</text>
+  <text x="188" y="198" class="muted" font-size="19">session_user maps to an active users.db_username record</text>
+  <text x="88" y="224" class="ink" font-size="18" font-weight="700">ENFORCEMENT</text>
+  <text x="222" y="224" class="muted" font-size="18">RLS enabled and forced on users, courses, enrollments, grades, audit_log</text>
+
+  <rect x="64" y="252" width="1472" height="55" rx="10" class="head2"/>
+  <text x="90" y="288" class="white" font-size="20" font-weight="700">ROLE</text>
+  <text x="365" y="288" class="white" font-size="20" font-weight="700">RLS ROW SCOPE</text>
+
+  <rect x="64" y="319" width="1472" height="115" rx="10" class="card"/>
+  <rect x="64" y="319" width="10" height="115" rx="5" fill="#2582c4"/>
+  <text x="90" y="365" class="ink role">STUDENT</text>
+  <line x1="330" y1="334" x2="330" y2="419" class="divider"/>
+  <text x="365" y="353" class="ink body">Own user row, enrollments and grades; may add own enrollment.</text>
+  <text x="365" y="390" class="ink body">May delete own enrollment only when it has no grade.</text>
+  <text x="365" y="419" class="muted small">Can read course catalogue when login maps to an active user.</text>
+
+  <rect x="64" y="446" width="1472" height="115" rx="10" class="card"/>
+  <rect x="64" y="446" width="10" height="115" rx="5" fill="#7758c8"/>
+  <text x="90" y="492" class="ink role">PROFESSOR</text>
+  <line x1="330" y1="461" x2="330" y2="546" class="divider"/>
+  <text x="365" y="480" class="ink body">Only own courses, their enrollments and enrolled students.</text>
+  <text x="365" y="517" class="ink body">Grades only for own courses and enrolled students; grader must be self.</text>
+
+  <rect x="64" y="573" width="1472" height="115" rx="10" class="card"/>
+  <rect x="64" y="573" width="10" height="115" rx="5" fill="#e58a22"/>
+  <text x="90" y="619" class="ink role">ADMIN</text>
+  <line x1="330" y1="588" x2="330" y2="673" class="divider"/>
+  <text x="365" y="607" class="ink body">All rows in users, courses and enrollments.</text>
+  <text x="365" y="644" class="ink body">No grades policy or table grant.</text>
+
+  <rect x="64" y="700" width="1472" height="115" rx="10" class="card"/>
+  <rect x="64" y="700" width="10" height="115" rx="5" fill="#25a06a"/>
+  <text x="90" y="746" class="ink role">AUDITOR</text>
+  <line x1="330" y1="715" x2="330" y2="800" class="divider"/>
+  <text x="365" y="734" class="ink body">All audit-log rows can be read or selected for review.</text>
+  <text x="365" y="771" class="ink body">Column grant separately limits updates to reviewed only.</text>
+
+  <text x="66" y="858" class="muted" font-size="18">RLS restricts row scope; table and column grants still control whether the action itself is allowed. Policies: sql/004_rls.sql</text>
+</svg>
