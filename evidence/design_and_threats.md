@@ -112,10 +112,10 @@ Ratings assume a deployment with real student data. **High** indicates potential
 
 ### Updated Part 1 diagrams
 
-![Each database role points to its permitted tables, with CRUD operations, action sensitivity, and three threat boundaries](database_access_diagram.svg)
+![Each database role points to its permitted tables, with CRUD operations, action sensitivity, and three threat boundaries](../diagrams/database_access_diagram.svg)
 
 *Figure 1. Database access and action sensitivity by role.* Follow the arrows in a role's row to its permitted tables. The heading gives the data sensitivity, and each arrow label gives the action sensitivity and row or column scope. The three callouts show risks at the connection, superuser, and storage boundaries. Business-table triggers write row snapshots to the audit log.
 
-![Chen entity relationship diagram showing users and their roles, courses, enrollments, grades, and the audit log](entity_relationship_diagram.svg)
+![Chen entity relationship diagram showing users and their roles, courses, enrollments, grades, and the audit log](../diagrams/entity_relationship_diagram.svg)
 
 *Figure 2. Entity relationship diagram in Chen notation.* The student and course identify each enrollment. The enrollment identifies its optional grade, and the GRADES relationship represents the grade's `graded_by` foreign key to a professor. The numbers give the minimum and maximum participation per entity. The dashed MANAGES links show the administrator's permissions on users, courses, and enrollments. The dashed REVIEWS link allows any auditor to review any entry. The database stores a review flag and the audit event's actor name, and the figure shows all seven audit fields. [Original Part 1 figures](../Instructions/Database_Project.pdf) · [Implemented schema](../sql/001_schema.sql)

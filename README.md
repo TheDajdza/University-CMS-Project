@@ -19,7 +19,7 @@ University of Luxembourg · Database Security
 
 **Choice of DBMS.** We selected PostgreSQL 16, a free, open-source relational DBMS. Keys and constraints preserve the relationships between students, courses, enrollments, and grades. PostgreSQL roles, column privileges, and row-level security let us define which actions each actor can perform on specific rows.
 
-**Diagram of users, objects and actions.** The access diagram shows each role's permitted tables, the sensitivity of data and actions, and threats at the connection, superuser, and storage boundaries. The entity relationship diagram shows how the records are linked in the implemented schema. [Original Part 1 design](Instructions/Database_Project.pdf) · [Figure 1. Database access](evidence/database_access_diagram.svg) · [Figure 2. Entity relationships](evidence/entity_relationship_diagram.svg)
+**Diagram of users, objects and actions.** The access diagram shows each role's permitted tables, the sensitivity of data and actions, and threats at the connection, superuser, and storage boundaries. The entity relationship diagram shows how the records are linked in the implemented schema. [Original Part 1 design](Instructions/Database_Project.pdf) · [Figure 1. Database access](diagrams/database_access_diagram.svg) · [Figure 2. Entity relationships](diagrams/entity_relationship_diagram.svg)
 
 ## Part 2
 
@@ -81,7 +81,7 @@ bash scripts/setup_secrets.sh
 docker compose up -d --build
 ```
 
-Docker applies the [four SQL files](sql/README.txt) in filename order when the database volume is empty. For a database initialized before the cancellation and graduation changes, apply the schema and RLS together from the repository root. This preserves existing records and defaults existing courses to open and accounts to active.
+Docker applies the [four SQL files](sql/README.md) in filename order when the database volume is empty. For a database initialized before the cancellation and graduation changes, apply the schema and RLS together from the repository root. This preserves existing records and defaults existing courses to open and accounts to active.
 
 ```bash
 cat sql/001_schema.sql sql/004_rls.sql |
@@ -118,14 +118,14 @@ We identified grades, personal information, audit snapshots, and backups as data
 
 - **In transit.** TLS 1.3 is required. [`pg_hba.conf`](docker/pg_hba.conf) accepts TCP only as `hostssl` and rejects every plaintext connection. The superuser cannot log in over the network, and the port is bound to `127.0.0.1`.
 - **Columns.** `pgcrypto` encrypts phone numbers and audit-log row snapshots with AES-256 in triggers, using two separate keys. The keys are Docker secrets, never stored in the database or its dumps. Only the auditor can decrypt audit snapshots. Grades stay in a `numeric` column protected by RLS; the design document explains why.
-- **Passwords and backups.** Password verifiers use SCRAM-SHA-256, including on the local socket. Dumps, base backups and archived WAL are encrypted with GnuPG AES-256.
+- **Passwords and backups.** Password verifiers use SCRAM-SHA-256, including on the local socket. Archived WAL is encrypted with GnuPG AES-256.
 - **Volume.** Volume encryption is a host setting (BitLocker, Device encryption or LUKS); the procedure is documented.
 
 [Encryption and key management](evidence/encryption_and_backup.md#6-encryption) · [Schema and encryption functions](sql/001_schema.sql) · [Hardened configuration](evidence/logs/hardened_config.txt) · [Sensitivity analysis](evidence/design_and_threats.md#stored-data-sensitivity)
 
-### 7 Testing, Backup & Recovery
+### 7 Testing
 
-**Testing.** Run the suite against a seeded demo database. It covers student, professor, administrator, and auditor access, including rejected enrollments in cancelled courses and blocked student access after graduation. The lifecycle tests also verify that professors retain access to the academic records and roll back the test changes.
+Run the suite against a seeded demo database. It covers student, professor, administrator, and auditor access, including rejected enrollments in cancelled courses and blocked student access after graduation. The lifecycle tests also verify that professors retain access to the academic records and roll back the test changes.
 
 Six suites run against a real container. Every application login connects over TLS with a SCRAM password, and every check states its exact expected result. The recorded run on a freshly initialised database passed **142 of 142 checks**.
 
@@ -157,17 +157,27 @@ On Windows, use Git Bash (in PowerShell, `bash` may open WSL): `& "C:\Program Fi
 
 [Access-control log](evidence/logs/access_control_tests.txt) · [Security log](evidence/logs/security_tests.txt) · [Restore drill](evidence/logs/restore_drill.txt) · [Disaster-recovery drill](evidence/logs/disaster_recovery_drill.txt) · [PITR log](evidence/logs/pitr_test.txt) · [Web smoke test](evidence/logs/web_smoke_test.txt) · [Fuzzing log](evidence/logs/fuzz_tests.txt)
 
-**Backup and recovery.** WAL is archived continuously and encrypted, with a segment forced at least every 5 minutes. The supplied schedule, to be installed on the database host, runs a full base backup weekly (newest 4 kept) and an encrypted logical dump nightly (14 days kept). It also restore-tests the newest backup weekly and copies the encrypted files off-site once a remote is configured. The data-loss window (RPO) is 5 minutes and the restore-time target (RTO) is under 1 hour. A restore needs the backup passphrase and both column-encryption keys, which must be kept separately from the backups.
+### 8 Backup & Recovery
+
+Four self-contained scripts in [`scripts/backup/`](scripts/backup/README.md) keep the backup cycle, run manually with no cron jobs. The yearly full backup is the long-term archive and is never deleted; the WAL archive tracks every change made since it. PostgreSQL 16 has no incremental base backups, so the daily differential is built from the archived WAL segments instead: each bundle contains every change since the newest full backup, and restoring a day's state means unpacking the newest full tar and replaying its WAL.
+
+| Script | Frequency | Type | Output | Retention |
+|---|---|---|---|---|
+| `yearly_backup.sh` | Once a year | Full (whole cluster) | `backups/yearly/year_<year>.tar.gz` | Never deleted |
+| `wal_backup.sh` | Any time | WAL tracking | Report of archived segments since the yearly backup | Archive never pruned |
+| `weekly_backup.sh` | Once a week | Full (whole cluster) | `backups/weekly/week_<date>.tar.gz` | Newest 4 |
+| `daily_backup.sh` | Once a day | Differential | `backups/daily/diff_<date>.tar` | Newest 7 |
 
 ```bash
-bash scripts/backup.sh          # backups/logical/university_cms_<UTC>.dump.gpg
-bash scripts/base_backup.sh     # backups/base/base_<UTC>.tar.gz.gpg
-bash scripts/restore.sh backups/logical/<file>.dump.gpg [target_database]
+bash scripts/backup/yearly_backup.sh   # run first: the archive the other scripts start from
+bash scripts/backup/wal_backup.sh      # keeps track of changes since the yearly backup
+bash scripts/backup/weekly_backup.sh   # weekly full backup
+bash scripts/backup/daily_backup.sh    # daily differential backup
 ```
 
-[Backup strategy and recovery procedures](evidence/encryption_and_backup.md#backup-strategy) · [Schedule](scripts/backup_schedule.cron) · [Backup](scripts/backup.sh) · [Base backup](scripts/base_backup.sh) · [Restore](scripts/restore.sh) · [WAL archiving](docker/archive_wal.sh)
+WAL is archived continuously and encrypted, with a segment forced at least every 5 minutes, so the data-loss window (RPO) is 5 minutes; the restore-time target (RTO) is under 1 hour. A restore needs the backup passphrase and both column-encryption keys, which must be kept separately from the backups. [`restore.sh`](scripts/restore.sh) restores a logical dump into a separate database and is used by the restore drill in the test suite; it also accepts the original unencrypted sample dump (`evidence/backups/university_cms_evidence.dump`), with a warning.
 
-The original unencrypted sample dump (`evidence/backups/university_cms_evidence.dump`) predates encryption. `restore.sh` still accepts it, with a warning.
+[Backup strategy and recovery procedures](evidence/encryption_and_backup.md#backup-strategy) · [WAL archiving](docker/archive_wal.sh) · [Backup scripts](scripts/backup/README.md)
 
 ## Presentation
 

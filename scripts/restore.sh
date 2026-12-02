@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Not actually part of the project, just something to play with
 # Restores a logical backup into a database (default: university_cms_restore).
 #
 #   bash scripts/restore.sh <backup.dump.gpg> [target_database]
