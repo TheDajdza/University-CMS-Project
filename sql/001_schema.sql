@@ -76,6 +76,18 @@ CREATE TABLE IF NOT EXISTS grades (
     FOREIGN KEY (graded_by, graded_by_role) REFERENCES users (user_id, role)
 );
 
+CREATE OR REPLACE FUNCTION refresh_graded_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.graded_at := now();
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS grades_refresh_graded_at ON grades;
+CREATE TRIGGER grades_refresh_graded_at BEFORE UPDATE ON grades
+FOR EACH ROW EXECUTE FUNCTION refresh_graded_at();
+
 CREATE TABLE IF NOT EXISTS audit_log (
     log_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     db_username text NOT NULL,
@@ -93,7 +105,7 @@ DECLARE key text;
 BEGIN
     key := CASE WHEN TG_OP = 'DELETE' THEN row_to_json(OLD)::text ELSE row_to_json(NEW)::text END;
     INSERT INTO audit_log (db_username, action, table_name, record_key)
-    VALUES (current_user, TG_OP, TG_TABLE_NAME, key);
+    VALUES (session_user, TG_OP, TG_TABLE_NAME, key);
     RETURN COALESCE(NEW, OLD);
 END;
 $$;

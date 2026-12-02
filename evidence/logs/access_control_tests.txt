@@ -1,7 +1,7 @@
 == student1 reads own grades ==
  student_id | course_id | grade_value 
 ------------+-----------+-------------
-          6 |       101 |       16.50
+          6 |       101 |       17.25
           6 |       103 |       17.00
           6 |       105 |       19.00
 (3 rows)
@@ -57,13 +57,14 @@ DELETE 1
 
 DELETE 0
 PASS: student1 cannot delete graded own enrollment
-== prof1 updates assigned course grade ==
- student_id | course_id | grade_value 
-------------+-----------+-------------
-          6 |       101 |       17.25
-(1 row)
-
-UPDATE 1
+== prof1 updates assigned course grade and PostgreSQL refreshes its timestamp ==
+PASS: prof1 updated grade_value to 17.25 and graded_at matched now()
+== prof1 cannot change a grade student ==
+ERROR:  permission denied for table grades
+PASS: prof1 cannot change a grade student denied
+== prof1 cannot set graded_at directly ==
+ERROR:  permission denied for table grades
+PASS: prof1 cannot set graded_at directly denied
 == prof1 cannot update another professor course ==
  student_id | course_id | grade_value | graded_by | graded_by_role | graded_at 
 ------------+-----------+-------------+-----------+----------------+-----------
@@ -92,6 +93,9 @@ PASS: admin1 cannot read grades denied
 == admin1 cannot insert grades ==
 ERROR:  permission denied for table grades
 PASS: admin1 cannot insert grades denied
+== admin1 cannot truncate enrollments ==
+ERROR:  permission denied for table enrollments
+PASS: admin1 cannot truncate enrollments denied
 == auditor1 reads audit log ==
  log_id | db_username | action | table_name 
 --------+-------------+--------+------------
@@ -107,6 +111,8 @@ PASS: admin1 cannot insert grades denied
      10 | postgres    | INSERT | users
 (10 rows)
 
+== auditor1 sees prof1 as the latest grade updater ==
+PASS: latest grades UPDATE logged as prof1
 == auditor1 updates only reviewed flag ==
  log_id | reviewed 
 --------+----------
