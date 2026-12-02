@@ -1,8 +1,8 @@
-# Point-in-time recovery test - 2026-12-01 23:01:32 UTC
+# Point-in-time recovery test - 2026-12-02 09:32:44 UTC
 
 == 1. Weekly base backup (encrypted) ==
-Encrypted base backup: backups/base/base_20261201T230134Z.tar.gz.gpg (5451956 bytes), first WAL 000000010000000000000003
-WAL archive backups/wal/7714473807498956839 pruned before 000000010000000000000003
+Encrypted base backup: backups/base/base_20261202T093245Z.tar.gz.gpg (5471725 bytes), first WAL 000000010000000000000005
+WAL archive backups/wal/7714636387946958886 pruned before 000000010000000000000002
 
 == 2. Legitimate change after the backup: prof1 sets student 7 in DBS101 to 15.00 ==
  student_id | course_id | grade_value 
@@ -14,7 +14,7 @@ UPDATE 1
 == 3. Named restore point ==
  pg_create_restore_point 
 -------------------------
- 0/5001D88
+ 0/7001218
 (1 row)
 
 == 4. Incident: compromised prof1 account zeroes every DBS101 grade ==
@@ -36,17 +36,17 @@ Live database after the incident:
 
 
 == 5. Close the current WAL segment and wait for it to be archived ==
--rw-r--r-- 1 Oumaima 197121 22214 Dec  2 00:01 backups/wal/7714473807498956839/000000010000000000000005.gpg
+-rw-r--r-- 1 Oumaima 197121 20176 Dec  2 10:32 backups/wal/7714636387946958886/000000010000000000000007.gpg
 
-== 6. Recover a separate cluster from backups/base/base_20261201T230134Z.tar.gz.gpg + WAL archive to 'before_incident' ==
-  2026-12-01 23:01:56.868 UTC [29] LOG:  starting point-in-time recovery to "before_incident"
-  2026-12-01 23:01:57.199 UTC [29] LOG:  restored log file "000000010000000000000004" from archive
-  2026-12-01 23:01:57.596 UTC [29] LOG:  restored log file "000000010000000000000005" from archive
-  2026-12-01 23:01:57.637 UTC [1] LOG:  database system is ready to accept read-only connections
-  2026-12-01 23:01:57.638 UTC [29] LOG:  recovery stopping at restore point "before_incident", time 2026-12-01 23:01:44.042412+00
-  2026-12-01 23:01:57.959 UTC [29] LOG:  restored log file "000000010000000000000005" from archive
-  2026-12-01 23:01:58.137 UTC [29] LOG:  archive recovery complete
-  2026-12-01 23:01:58.233 UTC [1] LOG:  database system is ready to accept connections
+== 6. Recover a separate cluster from backups/base/base_20261202T093245Z.tar.gz.gpg + WAL archive to 'before_incident' ==
+  2026-12-02 09:33:04.471 UTC [29] LOG:  starting point-in-time recovery to "before_incident"
+  2026-12-02 09:33:04.786 UTC [29] LOG:  restored log file "000000010000000000000006" from archive
+  2026-12-02 09:33:05.129 UTC [29] LOG:  restored log file "000000010000000000000007" from archive
+  2026-12-02 09:33:05.172 UTC [1] LOG:  database system is ready to accept read-only connections
+  2026-12-02 09:33:05.174 UTC [29] LOG:  recovery stopping at restore point "before_incident", time 2026-12-02 09:32:54.134709+00
+  2026-12-02 09:33:05.654 UTC [29] LOG:  restored log file "000000010000000000000007" from archive
+  2026-12-02 09:33:06.084 UTC [29] LOG:  archive recovery complete
+  2026-12-02 09:33:06.232 UTC [1] LOG:  database system is ready to accept connections
 
 == 7. Verification ==
 == recovered cluster has finished recovery and is writable ==

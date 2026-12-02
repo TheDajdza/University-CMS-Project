@@ -93,4 +93,8 @@ check 'auditor1 cannot change any other audit column' denied 'permission denied'
 check 'auditor1 cannot read business tables' denied 'permission denied' \
   sql_as "${AU[@]}" "SELECT * FROM grades;"
 
+# --- Course cancellation and graduation (one transaction, rolled back) --------
+lifecycle() { psql_su -d "$DB_NAME" < "$ROOT/scripts/test_lifecycle.sql"; }
+check 'course cancellation and graduation lifecycle' ok 'course cancellation and graduation tests passed' lifecycle
+
 summary

@@ -49,6 +49,56 @@
       </section>
     </div>
 
+    <div class="grid2">
+      <section>
+        <h2>Course status</h2>
+        <table>
+          <tr><th>Course</th><th>Title</th><th>Status</th><th></th></tr>
+          {% for c in courses %}
+          <tr>
+            <td>{{ c.course_code }}</td><td>{{ c.title }}</td>
+            <td><span class="pill {{ 'on' if c.status == 'open' else 'off' }}">{{ c.status }}</span></td>
+            <td>
+              <form class="inline" method="post" action="{{ url_for('admin_course_status') }}">
+                {{ m.csrf() }}<input type="hidden" name="course_id" value="{{ c.course_id }}">
+                {% if c.status == 'open' %}
+                <input type="hidden" name="status" value="cancelled"><button class="small danger" type="submit">Cancel course</button>
+                {% else %}
+                <input type="hidden" name="status" value="open"><button class="small secondary" type="submit">Reopen</button>
+                {% endif %}
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+        <p class="hint">A cancelled course stays in the catalogue and keeps its enrollments and grades. New enrollments are refused by a trigger, for administrators too.</p>
+      </section>
+
+      <section>
+        <h2>Student accounts</h2>
+        <table>
+          <tr><th>Student</th><th>Name</th><th>Account</th><th></th></tr>
+          {% for s in students %}
+          <tr>
+            <td>{{ s.user_id }}</td><td>{{ s.full_name }}</td>
+            <td><span class="pill {{ 'on' if s.account_status == 'active' else 'off' }}">{{ s.account_status }}</span></td>
+            <td>
+              <form class="inline" method="post" action="{{ url_for('admin_account_status') }}">
+                {{ m.csrf() }}<input type="hidden" name="student_id" value="{{ s.user_id }}">
+                {% if s.account_status == 'active' %}
+                <input type="hidden" name="account_status" value="graduated"><button class="small danger" type="submit">Mark graduated</button>
+                {% else %}
+                <input type="hidden" name="account_status" value="active"><button class="small secondary" type="submit">Reactivate</button>
+                {% endif %}
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+        <p class="hint">Graduation blocks the student's own access. Grades and enrollments are kept for staff.</p>
+      </section>
+    </div>
+
     <section>
       <h2>Enrollments</h2>
       <table>
@@ -77,7 +127,7 @@
     <section>
       <h2>User accounts</h2>
       <p class="hint">Phone numbers are stored encrypted; administrators may decrypt them for account management.</p>
-      {{ m.data_table(users, ['user_id', 'db_username', 'full_name', 'email', 'phone', 'role']) }}
+      {{ m.data_table(users, ['user_id', 'db_username', 'full_name', 'email', 'phone', 'role', 'account_status']) }}
     </section>
 
     {{ m.search_panel(search, 'admin') }}

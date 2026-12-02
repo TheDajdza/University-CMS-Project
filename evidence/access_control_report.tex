@@ -61,8 +61,10 @@ The schema prevents a professor role from being used as a student and vice versa
 \subsection{Sensitive operations}
 Grade updates are limited to professors teaching the course and to professors' own identity. Students may read only own grades and enrollments. Students may update only their own contact fields. Administrators may manage users, courses and enrollments but have no grade privilege. An auditor may read the audit log and update only the \texttt{reviewed} flag.
 
+Administrators cancel a course by setting its status to \texttt{cancelled}. The enrollment trigger rejects new student--course associations and preserves existing enrollments and grades. Administrators can mark a student's account as \texttt{graduated}, which blocks student data access through row-level security and preserves academic records for authorized staff. PostgreSQL login management belongs to the database operator. Foreign keys govern hard deletion of referenced records.
+
 \section{Tests and evidence}
-All tests below were performed against a fresh PostgreSQL 16 container initialized from the repository SQL files.
+All tests below were performed against a fresh PostgreSQL 16 container initialized from the repository SQL files. The raw outputs listed in this section were recorded before TLS and encryption were added. The current runs are in \texttt{evidence/logs/access\_control\_tests.txt} and the other logs described in \texttt{evidence/encryption\_and\_backup.md}.
 
 \begin{longtable}{>{\raggedright\arraybackslash}p{0.35\textwidth} >{\centering\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}p{0.39\textwidth}}
 \toprule
@@ -75,6 +77,8 @@ Professor updates own-course grade & Pass & Course 101 grade was updated by prof
 Professor updates another professor's course & Pass/denied & Course 103 update affected zero rows\\
 Administrator reads grades & Pass/denied & Permission denied for table grades\\
 Administrator inserts a grade & Pass/denied & Permission denied for table grades\\
+Administrator cancels a course & Pass & New enrollments were rejected and assigned professors retained access to grades\\
+Administrator marks a student as graduated & Pass & Student reads and writes were blocked and assigned professors retained access to the records\\
 Representative data counts & Pass & 10 students, 3 professors, 2 admins, 5 courses, 13 enrollments and 10 grades\\
 Backup and restore & Pass & Custom-format dump restored into a separate database; 10 grades recovered\\
 \bottomrule
@@ -123,7 +127,7 @@ Raw command output is stored in \texttt{evidence/logs/}. The PostgreSQL custom-f
 \section{Related project requirements}
 
 \subsection{Design, sensitivity and threats}
-The default configuration used in the access-control tests yielded:\\[2mm]
+The default configuration recorded before hardening was:\\[2mm]
 \begin{tabular}{ll}
 SSL & off\\
 Password encryption & \texttt{scram-sha-256}\\
@@ -138,19 +142,18 @@ The baseline review, sensitivity classification and threat assessment are in
 \texttt{evidence/entity\_relationship\_diagram.svg}.
 
 \subsection{Encryption, testing, backup and recovery}
-\texttt{pgcrypto} is enabled and custom-format backup/restore scripts exist. Backup restoration was tested successfully. The remaining work includes the following tasks.
+The following controls are implemented and tested. The details, test counts and logs are in \texttt{evidence/encryption\_and\_backup.md}.
 \begin{itemize}
-  \item enable TLS and require \texttt{hostssl} connections,
-  \item configure encrypted backups,
-  \item justify and implement encrypted sensitive-column storage if required,
-  \item configure at-rest encryption for the database volume,
-  \item document backup frequency and WAL/base-backup strategy,
-  \item test plaintext connections, injection attempts and privilege bypasses,
-  \item capture a final restore and verification procedure.
+  \item TLS 1.3 is required through \texttt{hostssl} rules and plaintext connections are rejected.
+  \item \texttt{pgcrypto} encrypts phone numbers and audit snapshots. Grades stay numeric under row-level security, and the document explains why.
+  \item Dumps, base backups and archived WAL are encrypted with GnuPG AES-256.
+  \item A backup schedule with retention is supplied. It takes effect once installed on the database host.
+  \item Plaintext connections, injection attempts, privilege bypasses, full restore and point-in-time recovery are tested.
 \end{itemize}
+Encryption of the database volume is a host setting. The procedure is documented and has not been verified on the demonstration machine.
 
 \subsection{Presentation, video, README and risks}
-Docker Compose, a README, terminal test scripts and team names are present. Missing deliverables are:
+Docker Compose, a README, terminal test scripts, a demonstration web interface and team names are present. Missing deliverables are:
 \begin{itemize}
   \item presentation slides,
   \item 15-minute presentation allocation for all team members,
@@ -161,17 +164,17 @@ Docker Compose, a README, terminal test scripts and team names are present. Miss
 
 \section{Outstanding project risks}
 \begin{enumerate}
-  \item TLS is off in the validated container.
-  \item \texttt{pgcrypto} is enabled but no grade or personal-data value is currently encrypted.
-  \item Backups are not encrypted in the current implementation.
-  \item Demonstration passwords are stored as Docker environment or SQL literals and must be replaced in deployment.
-  \item No application layer is present, so SQL-injection behavior cannot be tested as a real web application.
+  \item The TLS certificate comes from a project CA rather than a trusted university CA.
+  \item Grades and email addresses are not column-encrypted. They rely on row-level security, encrypted backups and volume encryption on the host.
+  \item The backup schedule, off-site copies and key escrow must be set up on the host. Losing the keys makes the encrypted data unrecoverable.
+  \item Demonstration passwords are stored as SQL literals and in the demonstration web interface, and must be replaced in deployment.
+  \item The demonstration web interface binds form input as parameters, but only its course search is tested with an injection payload. Its SQL console is for demonstration only.
   \item Connection pooling could alter identity semantics unless transaction/session context is securely mapped to \texttt{users.db\_username}.
   \item Administrators and database superusers remain privileged insiders and require audit and organizational controls.
   \item Audit logs are tamper-resistant only if their privileges and storage are protected; direct database superuser access remains a residual risk.
 \end{enumerate}
 
 \section{Conclusion}
-The schema, representative data, roles, grants, and row-level security are in place. The access-control tests covered student, professor, administrator, and auditor boundaries. The design and threat analysis accompanies this report. Encryption, additional security and recovery testing, and the final presentation materials remain for the 2 December submission.
+The schema, representative data, roles, grants, and row-level security are in place. The access-control tests covered student, professor, administrator, and auditor boundaries. The design and threat analysis accompanies this report. Encryption and additional security and recovery testing are complete. The final presentation materials remain for the 2 December submission.
 
 \end{document}

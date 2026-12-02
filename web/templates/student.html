@@ -5,6 +5,10 @@
 <main>
   <div>
     {{ m.flashes() }}{{ m.errors_box(errors) }}
+    {% if not profile and not errors %}
+    <div class="flash warn">PostgreSQL returns no records for this login. A graduated student can still sign in, but row-level security
+      hides the profile, catalogue, enrollments and grades, and refuses every change. Staff keep access to the academic history.</div>
+    {% endif %}
     <section>
       <h1>Welcome{% if profile %}, {{ profile.full_name }}{% endif %}</h1>
       <p class="hint">You can see only your own profile, enrollments and grades. PostgreSQL row-level security filters every query below.</p>
@@ -42,7 +46,7 @@
         <tr><th>Course</th><th>Title</th><th>Status</th><th>Graded</th><th></th></tr>
         {% for e in enrollments %}
         <tr>
-          <td>{{ e.course_code }}</td><td>{{ e.title }}</td><td>{{ e.status }}</td>
+          <td>{{ e.course_code }}</td><td>{{ e.title }}{% if e.course_status == 'cancelled' %} <span class="pill off">cancelled</span>{% endif %}</td><td>{{ e.status }}</td>
           <td>{% if e.graded %}<span class="pill on">graded</span>{% else %}<span class="pill">not graded</span>{% endif %}</td>
           <td>
             <form class="inline" method="post" action="{{ url_for('student_drop') }}">
@@ -60,10 +64,11 @@
     <section>
       <h2>Course catalogue</h2>
       <table>
-        <tr><th>Code</th><th>Title</th><th></th></tr>
+        <tr><th>Code</th><th>Title</th><th>Status</th><th></th></tr>
         {% for c in catalogue %}
         <tr>
           <td>{{ c.course_code }}</td><td>{{ c.title }}</td>
+          <td>{% if c.status == 'cancelled' %}<span class="pill off">cancelled</span>{% else %}open{% endif %}</td>
           <td>
             {% if c.enrolled %}<span class="pill on">enrolled</span>{% else %}
             <form class="inline" method="post" action="{{ url_for('student_enroll') }}">
@@ -74,6 +79,7 @@
         </tr>
         {% endfor %}
       </table>
+      <p class="hint">Enrolling in a cancelled course is refused by a database trigger, even though the button is shown.</p>
     </section>
 
     {{ m.search_panel(search, 'student') }}

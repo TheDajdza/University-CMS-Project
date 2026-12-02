@@ -87,6 +87,53 @@ check 'admin1 cannot use auditor pages (HTTP 403 or 405)' ok '^40[35]$' \
   curl -s -b "$JAR" -o "$SINK" -w '%{http_code}' -X POST --data-urlencode "csrf_token=$(get / >/dev/null; csrf)" -d log_id=1 -d reviewed=true "$BASE/auditor/review"
 sign_out
 
+# --- course cancellation and graduation -----------------------------------
+# Undo both changes on exit so an aborted run leaves the demo data usable.
+restore_lifecycle() {
+  sql_su "UPDATE courses SET status='open' WHERE course_id=102 AND status<>'open'; UPDATE users SET account_status='active' WHERE user_id=7 AND account_status<>'active';" >/dev/null 2>&1 || true
+}
+trap 'restore_lifecycle; rm -f "$JAR" "$PAGE" "$SINK"' EXIT
+
+sign_in admin1 admin1_password
+post /admin/course/status course_id=102 status=cancelled >/dev/null
+check 'admin1 cancels NET202' ok 'found' page_has 'Set course status: 1 row'
+post /admin/enrollment/add student_id=15 course_id=102 >/dev/null
+check 'admin1 cannot enroll a student in cancelled NET202' ok 'found' page_has 'Cannot enroll in cancelled course 102'
+post /admin/account/status student_id=7 account_status=graduated >/dev/null
+check 'admin1 marks student2 as graduated' ok 'found' page_has 'Set student account status: 1 row'
+post /attempt/4 >/dev/null
+check 'a professor cannot be marked as graduated (CHECK constraint)' ok 'found' page_has 'users_account_status_check'
+sign_out
+
+sign_in student1 student1_password
+check 'student1 sees NET202 as cancelled' ok 'found' page_has 'class="pill off">cancelled'
+post /student/enroll course_id=102 >/dev/null
+check 'student1 cannot enroll in cancelled NET202' ok 'found' page_has 'Cannot enroll in cancelled course 102'
+post /attempt/5 >/dev/null
+check 'student1 cannot change a course status' ok 'found' page_has 'permission denied for table courses'
+post /attempt/6 >/dev/null
+check 'student1 cannot change its account status' ok 'found' page_has 'permission denied for table users'
+sign_out
+
+sign_in student2 student2_password
+check 'graduated student2 signs in but sees no records' ok 'found' page_has 'PostgreSQL returns no records for this login'
+post /console "sql=SELECT (SELECT count(*) FROM courses)+(SELECT count(*) FROM enrollments)+(SELECT count(*) FROM grades) AS n" >/dev/null
+check 'graduated student2 reads 0 courses, enrollments and grades' ok 'found' page_has '<td>0</td>'
+post /student/enroll course_id=104 >/dev/null
+check 'graduated student2 cannot enroll' ok 'found' page_has 'Enroll in course: denied by PostgreSQL'
+sign_out
+
+sign_in prof1 prof1_password
+check 'prof1 still sees graduated student2 in the roster' ok 'found' page_has 'Sam Student'
+sign_out
+
+sign_in admin1 admin1_password
+post /admin/course/status course_id=102 status=open >/dev/null
+check 'admin1 reopens NET202' ok 'found' page_has 'Set course status: 1 row'
+post /admin/account/status student_id=7 account_status=active >/dev/null
+check 'admin1 reactivates student2' ok 'found' page_has 'Set student account status: 1 row'
+sign_out
+
 # --- auditor1 ------------------------------------------------------------
 sign_in auditor1 auditor1_password
 check 'auditor1 sees grade changes attributed to prof1' ok 'found' page_has '<strong>prof1</strong>'

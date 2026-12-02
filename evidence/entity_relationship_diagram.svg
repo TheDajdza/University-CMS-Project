@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1140" height="770" viewBox="0 0 1140 770" role="img" aria-labelledby="title description">
   <title id="title">University CMS entity relationship diagram</title>
-  <desc id="description">Chen diagram with the four user roles, the identifying relationships for enrollments and grades, the professor who grades each grade, and all audit log fields. All cardinalities are shown as minimum and maximum. The dashed review link shows what auditors may do.</desc>
+  <desc id="description">Chen diagram showing the entities, role specializations and data relationships. The dashed MANAGES links connect the administrator to users, courses, and enrollments. The dashed REVIEWS link shows the auditor's permission on the audit log.</desc>
   <defs>
     <style>
       text { font-family: "Times New Roman", Times, serif; text-anchor: middle; fill: #171717; }
@@ -14,13 +14,15 @@
       .isa { fill: #fff; stroke: #6861ba; stroke-width: 1.3; }
       .edge, .review { fill: none; stroke: #535353; stroke-width: 1.3; }
       .review { stroke-dasharray: 5 4; }
+      .management { stroke: #234c71; stroke-width: 1.4; stroke-dasharray: 5 4; }
+      .management-edge { fill: none; }
     </style>
   </defs>
   <rect width="1140" height="770" fill="#fff"/>
 
   <g class="edge">
     <!-- User attributes and role specialization -->
-    <path d="M110 56L570 118 M294 56L570 118 M478 56L570 118 M662 56L570 118 M846 56L570 118 M1030 56L570 118"/>
+    <path d="M86 56L570 118 M248 56L570 118 M409 56L570 118 M570 56V118 M731 56L570 118 M892 56L570 118 M1054 56L570 118"/>
     <path d="M570 156v22 M570 222v22 M140 261v-17h775v17 M412 244v17 M660 244v17"/>
     <!-- The weak enrollment participates in ENROLLS and FOR -->
     <path d="M140 299v34 M137 390v60 M143 390v60 M227 467h20 M227 473h20 M330 470h15"/>
@@ -29,25 +31,34 @@
     <!-- Each grade belongs to an enrollment and has one professor as its grader -->
     <path d="M140 490v36 M137 583v49 M143 583v49 M475 299v22h126v331H486 M225 648h120 M225 656h120"/>
     <!-- Course, enrollment, and grade attributes -->
-    <path d="M195 490l36 20 M480 470h23 M397 490l-13 30 M433 490l83 38 M116 672v34 M181 672l55 39"/>
+    <path d="M195 490l36 20 M480 470h23 M397 490l-13 30 M433 490l83 38 M420 490l49 76 M116 672v34 M181 672l55 39"/>
     <!-- Audit metadata and payload -->
     <path d="M915 490L690 510 M915 490L702 566 M915 490L760 623 M915 490L900 648 M915 490L1027 623 M915 490L1075 566 M915 490L1070 510"/>
   </g>
   <path class="review" d="M915 299v34 M915 391v59"/>
+  <g id="manages" aria-label="Administrators manage user accounts, courses, and enrollments">
+    <path class="management management-edge" d="M700 299V334 M781 364H805V252 M805 236V137H648"/>
+    <path class="management management-edge" d="M676 385V418H608 M594 418H423 M401 418H205V450"/>
+    <path class="management management-edge" d="M724 385V435H608 M594 435H476V450"/>
+    <path class="relationship management" d="M700 334L781 364L700 394L619 364Z"/>
+    <text class="label" x="700" y="370">MANAGES</text>
+  </g>
 
   <g aria-label="User and role types">
-    <ellipse class="attribute" cx="110" cy="40" rx="59" ry="16"/>
-    <ellipse class="attribute" cx="294" cy="40" rx="66" ry="16"/>
-    <ellipse class="attribute" cx="478" cy="40" rx="60" ry="16"/>
-    <ellipse class="attribute" cx="662" cy="40" rx="59" ry="16"/>
-    <ellipse class="attribute" cx="846" cy="40" rx="59" ry="16"/>
-    <ellipse class="attribute" cx="1030" cy="40" rx="59" ry="16"/>
-    <text class="label key" x="110" y="46">user_id</text>
-    <text class="label" x="294" y="46">db_username</text>
-    <text class="label" x="478" y="46">full_name</text>
-    <text class="label" x="662" y="46">email</text>
-    <text class="label" x="846" y="46">phone</text>
-    <text class="label" x="1030" y="46">role</text>
+    <ellipse class="attribute" cx="86" cy="40" rx="59" ry="16"/>
+    <ellipse class="attribute" cx="248" cy="40" rx="66" ry="16"/>
+    <ellipse class="attribute" cx="409" cy="40" rx="60" ry="16"/>
+    <ellipse class="attribute" cx="570" cy="40" rx="59" ry="16"/>
+    <ellipse class="attribute" cx="731" cy="40" rx="59" ry="16"/>
+    <ellipse class="attribute" cx="892" cy="40" rx="59" ry="16"/>
+    <ellipse class="attribute" cx="1054" cy="40" rx="70" ry="16"/>
+    <text class="label key" x="86" y="46">user_id</text>
+    <text class="label" x="248" y="46">db_username</text>
+    <text class="label" x="409" y="46">full_name</text>
+    <text class="label" x="570" y="46">email</text>
+    <text class="label" x="731" y="46">phone</text>
+    <text class="label" x="892" y="46">role</text>
+    <text class="label" x="1054" y="46">account_status</text>
     <rect class="entity" x="492" y="118" width="156" height="38"/>
     <text class="name" x="570" y="144">USER</text>
     <path class="isa" d="M570 178L602 222H538Z"/>
@@ -108,6 +119,8 @@
     <text class="label" x="379" y="540">course_code</text>
     <ellipse class="attribute" cx="543" cy="534" rx="43" ry="16"/>
     <text class="label" x="543" y="540">title</text>
+    <ellipse class="attribute" cx="469" cy="582" rx="46" ry="16"/>
+    <text class="label" x="469" y="588">status</text>
   </g>
 
   <g id="receives" aria-label="One enrollment per grade, zero or one grade per enrollment">
@@ -151,5 +164,5 @@
   </g>
 
   <text class="label" x="725" y="721">(min,max) per entity · double lines show total participation</text>
-  <text class="label" x="725" y="745">Dashed REVIEWS shows permission. The database stores a review flag.</text>
+  <text class="label" x="725" y="745">Dashed MANAGES and REVIEWS links show role permissions.</text>
 </svg>

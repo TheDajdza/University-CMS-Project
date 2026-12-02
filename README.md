@@ -4,7 +4,10 @@ University of Luxembourg · Database Security
 
 | Team member | Student ID |
 |---|---|
-
+| Adin Dajdzic | 025639642C |
+| Vlad Steopoaie | 0256389043 |
+| Ganna Ghalwash | 0256396129 |
+| Oumaima Miah | 0256392808 |
 
 [Project instructions](Instructions/DBSec_Project_2026.pdf) · [Original Part 1 design](Instructions/Database_Project.pdf) · [Evidence guide](evidence/README.md)
 
@@ -35,24 +38,37 @@ We reworked the design to include the sensitivity of the stored data and of the 
 
 | Sensitivity | Stored data and actions |
 |---|---|
-| Routine | Course codes and titles, including catalogue reads |
+| Routine | Course codes, titles, and status, including catalogue reads |
 | Confidential | Enrollment records and professor assignments, including scoped reads and ordinary enrollment changes |
-| Restricted | Grades, user profiles, login mappings, and audit snapshots, including grade changes, teaching reassignments, and audit review |
+| Restricted | Grades, user profiles, login mappings, and audit snapshots, including grade changes, course cancellation, teaching reassignments, access deactivation, and audit review |
 
-We used the design and the default configuration review to identify threats. The assessment covers cross-student grade access, cross-course grade changes, administrator misuse, SQL injection in a future application, network interception, stolen backups, weak credentials, privileged insiders, and audit disclosure or misattribution. In Docker, a grade change made by `prof1` was recorded under `postgres`, and the audit entry retained the grade value. [Full data and action classification and threat assessment](evidence/design_and_threats.md) · [Docker audit evidence](evidence/logs/docker_baseline.txt)
+We used the design and the default configuration review to identify threats. The assessment covers cross-student grade access, cross-course grade changes, administrator misuse, SQL injection in an application, network interception, stolen backups, weak credentials, privileged insiders, and audit disclosure or misattribution. In the Docker baseline, a grade change made by `prof1` was recorded under `postgres`, and the audit entry retained the grade value. The audit trigger now records the real login and encrypts the entry. [Full data and action classification and threat assessment](evidence/design_and_threats.md) · [Docker audit evidence](evidence/logs/docker_baseline.txt)
 
 ### 4 Access Control
 
-We implemented role-based access control using PostgreSQL group roles and grants. Row-level security (RLS) controls which records an actor can access. The `users.db_username` field maps logins to user records. The RLS identity helper uses `session_user`, and the student profile policies compare the login mapping with `current_user`.
+We use PostgreSQL group roles and grants for role-based access control. Student and professor row policies use an identity helper that resolves `session_user` to an active user record.
 
 | Actor and PostgreSQL role | Permitted actions |
 |---|---|
-| Student · `student_role` | Read the catalogue and their own profile, enrollments, and grades. Update their own name and contact details, enroll themselves, and drop their own ungraded enrollment. |
+| Active student · `student_role` | Read the catalogue, including cancelled courses, and their own profile, enrollments, and grades. Update their own name and contact details, enroll themselves in open courses, and drop their own ungraded enrollment. |
+| Graduated student · `student_role` | Student access to the catalogue, profile, enrollments, and grades is blocked. |
 | Professor · `professor_role` | Read assigned courses, their enrollments, and the corresponding student profiles. Read, insert, and update grades for enrolled students in assigned courses. |
-| Administrator · `admin_role` | Manage users, courses, professor assignments, and enrollments. Grade-table access is denied. |
+| Administrator · `admin_role` | Manage users, courses, professor assignments, and enrollments. Cancel courses and deactivate student access at graduation. Delete users, courses, and enrollments where foreign keys permit. Grade-table access is denied. |
 | Auditor · `auditor_role` | Read audit events and update the `reviewed` flag. |
 
 The `student_directory` view exposes selected fields for students in a professor's assigned courses. Professors also have a base-table grant that exposes full user rows within that scope. Administrators have broad privileges on the three tables they manage. These differences from the original design are documented in the threat assessment. [Roles](sql/002_roles.sql) · [Grants and policies](sql/004_rls.sql) · [Access-control report](evidence/access_control_report.tex)
+
+#### Course cancellation and graduation
+
+The following examples use the demo records and run as a CMS administrator.
+
+```sql
+UPDATE courses SET status = 'cancelled' WHERE course_code = 'NET202';
+UPDATE users SET account_status = 'graduated' WHERE db_username = 'student2' AND role = 'student';
+```
+
+- **Cancel a course.** The catalogue shows it as cancelled, and PostgreSQL rejects new enrollments from students and administrators. Existing enrollments and grades remain available through their normal permissions. A course can be hard-deleted when it has no enrollments.
+- **Mark a student as graduated.** Student reads and writes are blocked once the transaction sees the status change. Academic history remains available to staff within their existing permissions. The database operator manages PostgreSQL logins and can end sessions if immediate disconnection is required.
 
 ### 5 Database Setup
 
@@ -65,7 +81,17 @@ bash scripts/setup_secrets.sh
 docker compose up -d --build
 ```
 
-Docker applies the [four SQL files](sql/README.txt) in filename order when the database volume is empty. To reinitialize a demo database from the seed data, run `docker compose down -v` and then `docker compose up -d`. Removing the volume deletes the current database contents.
+Docker applies the [four SQL files](sql/README.txt) in filename order when the database volume is empty. For a database initialized before the cancellation and graduation changes, apply the schema and RLS together from the repository root. This preserves existing records and defaults existing courses to open and accounts to active.
+
+```bash
+cat sql/001_schema.sql sql/004_rls.sql |
+  docker compose exec -T postgres sh -c 'PGPASSWORD="$(cat /run/secrets/postgres_password)" \
+    exec psql -X -v ON_ERROR_STOP=1 -U postgres -d university_cms --single-transaction --file=-'
+```
+
+The superuser password is read from the Docker secret inside the container. Phone numbers and audit snapshots stored before encryption was added are encrypted in the same transaction.
+
+To reinitialize a disposable demo database from the seed data, run `docker compose down -v` and then `docker compose up -d`. Removing the volume deletes the current database contents.
 
 The server accepts network connections only over TLS. Connect from the host with the project CA:
 
@@ -99,16 +125,18 @@ We identified grades, personal information, audit snapshots, and backups as data
 
 ### 7 Testing, Backup & Recovery
 
-**Testing.** Six suites run against a real container. Every login connects over TLS with a SCRAM password, and every check states its exact expected result. The recorded run on a freshly initialised database passed **120 of 120 checks**.
+**Testing.** Run the suite against a seeded demo database. It covers student, professor, administrator, and auditor access, including rejected enrollments in cancelled courses and blocked student access after graduation. The lifecycle tests also verify that professors retain access to the academic records and roll back the test changes.
+
+Six suites run against a real container. Every application login connects over TLS with a SCRAM password, and every check states its exact expected result. The recorded run on a freshly initialised database passed **135 of 135 checks**.
 
 | Suite | Checks | Covers |
 |---|---|---|
-| `test_access_control.sh` | 25 | RBAC and RLS for every actor |
+| `test_access_control.sh` | 26 | RBAC and RLS for every actor, plus the course-cancellation and graduation lifecycle (`test_lifecycle.sql`) |
 | `test_security.sh` | 54 | TLS and plaintext rejection, authentication failures, privilege escalation and policy bypass, SQL injection, column encryption and key isolation, encrypted backups and WAL |
 | `test_restore.sh` | 5 | Restores the newest encrypted dump into `university_cms_restore` and compares a fingerprint of the data, policies, grants and triggers |
 | `test_restore.sh --destructive` | 7 | Drops the live demo database, recovers it, compares the fingerprint and reruns the access suite |
 | `test_pitr.sh` | 6 | Point-in-time recovery to just before a simulated grade-tampering incident |
-| `test_web.sh` | 23 | Demo web interface: real logins per role, allowed and denied actions through the forms, injection in the search box, CSRF and security headers |
+| `test_web.sh` | 37 | Demo web interface: real logins per role, allowed and denied actions through the forms, cancelling and reopening a course, graduating and reactivating a student, injection in the search box, CSRF and security headers |
 
 ```bash
 bash scripts/test_access_control.sh
@@ -120,7 +148,7 @@ bash scripts/test_web.sh
 
 [Access-control log](evidence/logs/access_control_tests.txt) · [Security log](evidence/logs/security_tests.txt) · [Restore drill](evidence/logs/restore_drill.txt) · [Disaster-recovery drill](evidence/logs/disaster_recovery_drill.txt) · [PITR log](evidence/logs/pitr_test.txt) · [Web smoke test](evidence/logs/web_smoke_test.txt)
 
-**Backup and recovery.** WAL is archived continuously and encrypted, with a segment forced at least every 5 minutes. A full base backup runs weekly (newest 4 kept) and an encrypted logical dump runs nightly (14 days kept). The newest backup is restore-tested weekly, and encrypted copies go off-site. The data-loss window (RPO) is 5 minutes and the restore-time target (RTO) is under 1 hour. A restore needs the backup passphrase and both column-encryption keys, which are held in escrow separately from the backups.
+**Backup and recovery.** WAL is archived continuously and encrypted, with a segment forced at least every 5 minutes. The supplied schedule, to be installed on the database host, runs a full base backup weekly (newest 4 kept) and an encrypted logical dump nightly (14 days kept). It also restore-tests the newest backup weekly and copies the encrypted files off-site once a remote is configured. The data-loss window (RPO) is 5 minutes and the restore-time target (RTO) is under 1 hour. A restore needs the backup passphrase and both column-encryption keys, which must be kept separately from the backups.
 
 ```bash
 bash scripts/backup.sh          # backups/logical/university_cms_<UTC>.dump.gpg
@@ -148,9 +176,9 @@ Open <http://localhost:8080> and sign in with a demonstration account.
 
 - **No database account of its own.** Each person signs in with their own PostgreSQL login, so PostgreSQL checks the password (SCRAM over TLS with `verify-full`). Every page and form then runs under that login. Grants and row-level security decide what is shown or allowed, not the web code.
 - **One dashboard per role.**
-  - Students see their grades and enrollments, edit their contact details, and enroll in or drop courses.
+  - Students see their grades, enrollments and the catalogue with each course's status, edit their contact details, and enroll in or drop courses.
   - Professors see the roster of their own courses and set grades.
-  - Administrators manage teaching assignments and enrollments.
+  - Administrators manage teaching assignments and enrollments, cancel or reopen courses, and mark students as graduated.
   - The auditor reads the decrypted audit trail and marks entries as reviewed.
 - **Built for the video.** Each dashboard has a "Try something you are not allowed to do" panel with one-click forbidden actions. A database-activity panel lists every statement with PostgreSQL's answer (rows affected, or the exact error). The parameterised course search can be tried with an injection payload, and an SQL console runs anything you type as the signed-in user.
 - **Safeguards.** All form queries are parameterised. Forms carry CSRF tokens, the session cookie is `HttpOnly` and `SameSite=Strict`, a strict Content-Security-Policy is set, and the container runs as a non-root user.
@@ -162,6 +190,7 @@ A suggested video script for two users:
 1. Sign in as `student1`. Show their own grades, then press "Give myself 20/20" (denied) and "Read everyone's grades" (only their own rows come back).
 2. Sign in as `prof1` in a private window or a different browser (normal windows of one browser share the sign-in cookie). Set a DBS101 grade (allowed), try 25 (CHECK constraint) and try student 13 in course 103 (row-level security).
 3. Sign in as `auditor1`. Both previous users' actions appear under their own names, with decrypted snapshots.
+4. Optionally, sign in as `admin1`, cancel NET202 and mark Sam Student (`student2`) as graduated. `student1` then sees the course as cancelled and cannot enroll, and `student2` sees no records, while `prof1` still sees Sam in the roster. Reopen the course and reactivate the student afterwards.
 
 - Use the DBMS choice, design diagram, risks, access control, encryption status, and test and recovery evidence for the 15-minute presentation. Every team member presents.
 - Prepare the final slides and record interactions as two different users to demonstrate the access restrictions.

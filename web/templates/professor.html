@@ -9,7 +9,7 @@
       <h1>My courses</h1>
       <p class="hint">Row-level security shows only the courses assigned to you, the students enrolled in them and their grades.
         Contact details come from <code>student_directory</code>, which decrypts phone numbers for your students only.</p>
-      {{ m.data_table(courses, ['course_id', 'course_code', 'title'], "No courses are assigned to you.") }}
+      {{ m.data_table(courses, ['course_id', 'course_code', 'title', 'status'], "No courses are assigned to you.") }}
     </section>
 
     <section>

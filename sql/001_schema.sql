@@ -90,6 +90,13 @@ CREATE TABLE IF NOT EXISTS courses (
     FOREIGN KEY (professor_id, professor_role) REFERENCES users (user_id, role)
 );
 
+-- Backfill existing databases as well as fresh installations.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS account_status text NOT NULL DEFAULT 'active'
+    CONSTRAINT users_account_status_check
+    CHECK (account_status = 'active' OR (role = 'student' AND account_status = 'graduated'));
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'open'
+    CONSTRAINT courses_status_check CHECK (status IN ('open', 'cancelled'));
+
 CREATE TABLE IF NOT EXISTS enrollments (
     student_id integer NOT NULL,
     course_id integer NOT NULL,
@@ -99,6 +106,33 @@ CREATE TABLE IF NOT EXISTS enrollments (
     FOREIGN KEY (student_id, student_role) REFERENCES users (user_id, role),
     FOREIGN KEY (course_id) REFERENCES courses (course_id)
 );
+
+CREATE OR REPLACE FUNCTION require_open_course_for_enrollment()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public AS $$
+DECLARE course_status text;
+BEGIN
+    IF TG_OP = 'UPDATE' AND (NEW.student_id, NEW.course_id) = (OLD.student_id, OLD.course_id) THEN
+        RETURN NULL;
+    END IF;
+
+    -- Serialize new enrollments with cancellation, including non-key course updates.
+    SELECT status INTO course_status
+    FROM public.courses WHERE course_id = NEW.course_id FOR SHARE;
+    IF course_status = 'cancelled' THEN
+        RAISE EXCEPTION 'Cannot enroll in cancelled course %', NEW.course_id
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION require_open_course_for_enrollment() FROM PUBLIC;
+
+-- Check only changes that passed RLS and created a new student/course association.
+DROP TRIGGER IF EXISTS enrollments_require_open_course ON enrollments;
+CREATE TRIGGER enrollments_require_open_course
+AFTER INSERT OR UPDATE OF student_id, course_id ON enrollments
+FOR EACH ROW EXECUTE FUNCTION require_open_course_for_enrollment();
 
 CREATE TABLE IF NOT EXISTS grades (
     student_id integer NOT NULL,
@@ -165,6 +199,12 @@ FOR EACH ROW EXECUTE FUNCTION audit_sensitive_change();
 DROP TRIGGER IF EXISTS grades_audit_trg ON grades;
 CREATE TRIGGER grades_audit_trg AFTER INSERT OR UPDATE OR DELETE ON grades
 FOR EACH ROW EXECUTE FUNCTION audit_sensitive_change();
+
+-- Existing databases: encrypt phones and audit snapshots written before encryption existed.
+UPDATE users SET phone = crypto.encrypt_pii(phone)
+WHERE phone IS NOT NULL AND NOT crypto.is_encrypted(phone);
+UPDATE audit_log SET record_key = crypto.encrypt_audit(record_key)
+WHERE record_key IS NOT NULL AND NOT crypto.is_encrypted(record_key);
 
 -- Professors see decrypted contact details only for students in their own courses.
 CREATE OR REPLACE VIEW student_directory AS

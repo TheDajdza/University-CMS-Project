@@ -22,7 +22,8 @@ DROP POLICY IF EXISTS audit_auditor_update ON audit_log;
 CREATE OR REPLACE FUNCTION current_app_user_id()
 RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public AS $$
-    SELECT user_id FROM users WHERE db_username = session_user LIMIT 1
+    SELECT user_id FROM public.users
+    WHERE db_username = session_user AND account_status = 'active'
 $$;
 
 CREATE OR REPLACE FUNCTION professor_teaches_course(p_course_id integer)
@@ -58,16 +59,17 @@ ALTER TABLE audit_log FORCE ROW LEVEL SECURITY;
 
 -- USERS: student own row, professor assigned-course students, admin all.
 CREATE POLICY users_student_select ON users FOR SELECT TO student_role
-USING (db_username = current_user);
+USING (user_id=current_app_user_id());
 CREATE POLICY users_student_update ON users FOR UPDATE TO student_role
-USING (db_username = current_user)
-WITH CHECK (db_username = current_user);
+USING (user_id=current_app_user_id())
+WITH CHECK (user_id=current_app_user_id());
 CREATE POLICY users_professor_select ON users FOR SELECT TO professor_role
 USING (role='student' AND professor_teaches_student(users.user_id));
 CREATE POLICY users_admin_all ON users FOR ALL TO admin_role USING (true) WITH CHECK (true);
 
 -- COURSES
-CREATE POLICY courses_student_select ON courses FOR SELECT TO student_role USING (true);
+CREATE POLICY courses_student_select ON courses FOR SELECT TO student_role
+USING (current_app_user_id() IS NOT NULL);
 CREATE POLICY courses_professor_select ON courses FOR SELECT TO professor_role
 USING (professor_id=current_app_user_id());
 CREATE POLICY courses_admin_all ON courses FOR ALL TO admin_role USING (true) WITH CHECK (true);

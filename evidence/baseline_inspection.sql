@@ -56,7 +56,7 @@ SELECT pg_get_userbyid(proowner) AS trigger_function_owner, prosecdef AS securit
 FROM pg_proc
 WHERE oid = 'public.audit_sensitive_change()'::regprocedure;
 SELECT action, db_username, count(*) AS entries,
-       count(*) FILTER (WHERE record_key::jsonb ? 'grade_value') AS with_grade_value
+       count(*) FILTER (WHERE crypto.decrypt_audit(record_key)::jsonb ? 'grade_value') AS with_grade_value
 FROM public.audit_log
 WHERE table_name = 'grades'
 GROUP BY action, db_username

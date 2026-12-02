@@ -13,6 +13,8 @@ The university CMS stores detailed academic records and supports course enrollme
 
 ## 2 Installation and default configuration
 
+This section records the baseline before hardening. The current Compose stack enforces TLS 1.3 through its own `pg_hba.conf`, requires SCRAM on the local socket, publishes the port on `127.0.0.1` only, and reads the superuser password from a Docker secret. [Hardened configuration](logs/hardened_config.txt) · [Encryption and backup strategy](encryption_and_backup.md)
+
 The Compose stack uses the official `postgres:16-alpine` image and initializes an empty volume with the four SQL files in lexical order. The Compose service publishes container port 5432 as host port 5432 and supplies `postgres` as the bootstrap login. [Compose configuration](../docker-compose.yml)
 
 The Docker inspection compared separate fresh PostgreSQL 16.16 containers with and without the project initialization SQL. Both used the Compose environment values, in-memory database storage, and no published ports. The output records the image digest, ordered HBA entries, role flags, schema ACLs, grants and audit behavior. Both containers used `listen_addresses = *`, `ssl = off`, and `password_encryption = scram-sha-256`, with connection and disconnection logging off. [Docker baseline and project inspection](logs/docker_baseline.txt)
@@ -33,10 +35,10 @@ A separate native PostgreSQL 16.14 run confirmed the role, schema, and audit obs
 The read-only query file captures server settings, ordered HBA entries, role flags, schema ACLs, and selected project grants and audit metadata. It omits passwords, verifiers, and individual audit payloads. From the repository root, against a running project service:
 
 ```sh
-docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d university_cms < evidence/baseline_inspection.sql
+docker compose exec -T postgres sh -c 'PGPASSWORD="$(cat /run/secrets/postgres_password)" exec psql -X -v ON_ERROR_STOP=1 -U postgres -d university_cms' < evidence/baseline_inspection.sql
 ```
 
-For a stock-image comparison, run the same query against a fresh `postgres:16-alpine` container created with the Compose environment values and an empty volume, without the project initialization mount or a published port. The project's access-test script uses the container socket in the Compose path, so its successful role tests establish database authorization behavior under that connection path. [Inspection SQL](baseline_inspection.sql) · [Access test script](../scripts/test_access_control.sh)
+For a stock-image comparison, run the same query against a fresh `postgres:16-alpine` container created with the Compose environment values and an empty volume, without the project initialization mount or a published port. The project's access-test script connects each application login over TLS with certificate verification and SCRAM. The lifecycle tests run as the superuser over the container socket and switch the session user. [Inspection SQL](baseline_inspection.sql) · [Access test script](../scripts/test_access_control.sh)
 
 ## 3 Design and threats
 
@@ -46,8 +48,8 @@ For a stock-image comparison, run the same query against a fresh `postgres:16-al
 
 | Object | Level | What drives the classification |
 |---|---|---|
-| `users` | L3 | Names, emails and phone numbers identify people. The role and `db_username` mapping influence which rows an authenticated database login can access. Role password verifiers live in PostgreSQL's role catalogue. |
-| `courses` | L1 catalogue, L2 assignment | Course codes and titles are routine. The professor assignment links a course to a staff identity and controls who can read and write grades, which makes the assignment column L2 and assignment writes L3. |
+| `users` | L3 | Names, emails and phone numbers identify people. The role, account status, and `db_username` mapping influence which rows an authenticated database login can access. Role password verifiers live in PostgreSQL's role catalogue. |
+| `courses` | L1 catalogue, L2 assignment | Course codes, titles, and open or cancelled status are routine catalogue data. Changing the status controls enrollment and is L3. The professor assignment links a course to a staff identity and controls who can read and write grades, which makes the assignment column L2 and assignment writes L3. |
 | `enrollments` | L2 | Student, course and status together disclose an individual's academic participation. These records also establish which course memberships can receive a grade. |
 | `grades` | L3 | A mark linked to a student, course, grader and timestamp exposes individual academic performance. Accurate grades are needed for academic decisions. |
 | `audit_log` | L3 | `record_key` holds a full row snapshot, including personal data and grades when changes affect those tables. Actor, action and time support investigations and require integrity protection. An auditor's log access therefore includes historical grade values and personal data. |
@@ -60,19 +62,20 @@ The levels below reflect the highest confidentiality, integrity, or availability
 
 | Actor and object | Read (SELECT) | Insert | Update | Delete |
 |---|---|---|---|---|
-| Student · `users` | L3 own profile | — | L3 own name, email and phone | — |
-| Student · `courses` | L1 codes/titles, L2 assignment fields | — | — | — |
-| Student · `enrollments` | L2 own | L2 own | — | L2 own ungraded |
-| Student · `grades` | L3 own | — | — | — |
+| Active student · `users` | L3 own profile | — | L3 own name, email and phone | — |
+| Active student · `courses` | L1 codes, titles and status, L2 assignment fields | — | — | — |
+| Active student · `enrollments` | L2 own | L2 own in open courses | — | L2 own ungraded |
+| Active student · `grades` | L3 own | — | — | — |
 | Student · `audit_log` | — | — | — | — |
+| Graduated student · all project tables | Blocked by RLS or grants | Blocked | Blocked | Blocked |
 | Professor · `users` | L3 full rows for students in assigned courses | — | — | — |
-| Professor · `courses` | L1 codes/titles, L2 assignment fields for assigned courses | — | — | — |
+| Professor · `courses` | L1 codes, titles and status, L2 assignment fields for assigned courses | — | — | — |
 | Professor · `enrollments` | L2 assigned courses | — | — | — |
 | Professor · `grades` | L3 assigned courses | L3 enrolled student, assigned course, own grader ID | L3 assigned course, resulting row must satisfy insert checks | — |
 | Professor · `audit_log` | — | — | — | — |
-| Administrator · `users` | L3 all | L3 accounts and login mapping | L3 accounts and login mapping | L3 if references permit |
-| Administrator · `courses` | L1 codes/titles, L2 assignment fields | L3 creates a teaching assignment | L2 catalogue edits, L3 teaching assignment | L3 if references permit |
-| Administrator · `enrollments` | L2 all | L2 all | L2 status, L3 changing the student/course association | L3 if references permit |
+| Administrator · `users` | L3 all | L3 accounts and login mapping | L3 accounts, login mapping, and graduation-based deactivation | L3 if references permit |
+| Administrator · `courses` | L1 codes, titles and status, L2 assignment fields | L3 creates a teaching assignment | L2 catalogue edits, L3 cancellation and teaching assignment | L3 when there are no enrollments |
+| Administrator · `enrollments` | L2 all | L2 open courses | L2 status, L3 changing the student/course association subject to course status | L3 when there is no grade |
 | Administrator · `grades` | — | — | — | — |
 | Administrator · `audit_log` | — | — | — | — |
 | Auditor · `users` | — | — | — | — |
@@ -85,6 +88,12 @@ The levels below reflect the highest confidentiality, integrity, or availability
 
 The professor directory has the same L3 read classification. `admin_role` has `GRANT ALL` on `users`, `courses` and `enrollments`. In addition to CRUD this includes privileges such as `TRIGGER` and `TRUNCATE`, which carry L3 integrity or availability impact. Direct grade access is withheld, but administrator changes to login mappings or course assignments can alter the authorization inputs used by RLS. [RLS policies and grants](../sql/004_rls.sql) · [Privileges](https://www.postgresql.org/docs/16/ddl-priv.html)
 
+### Course and student lifecycle
+
+Administrators cancel a course by setting its status to `cancelled`. The catalogue retains the course and displays its status. The enrollment trigger rejects inserts and changes to a student/course key that would create a new enrollment in a cancelled course. The trigger locks the course row so cancellation and enrollment serialize. Existing grades and enrollments remain in place, and the original foreign keys continue to govern hard deletion. [Schema and trigger](../sql/001_schema.sql)
+
+Administrators mark graduation by setting the student's account status to `graduated`. The login identity helper resolves only active accounts, so student RLS filters every project data path granted to that role, including catalogue reads. The enrollment and grade references are kept, and authorized staff retain their scoped access. The PostgreSQL login itself remains under the database operator's control. [Row policies](../sql/004_rls.sql) · [Lifecycle tests](../scripts/test_lifecycle.sql)
+
 ### Threat assessment
 
 Ratings assume a deployment with real student data. **High** indicates potential disclosure or alteration of restricted records or loss of trusted evidence. **Medium** indicates a narrower impact or an additional prerequisite.
@@ -94,12 +103,12 @@ Ratings assume a deployment with real student data. **High** indicates potential
 | Cross-student grade read | High. Discloses academic results. | Grade SELECT policy matches the student's ID to the login-derived ID. The access-test log shows another student's query returned zero rows. The design depends on a trustworthy login mapping. | Preserve per-user identity through the connection layer and test identities and policies after schema or pool changes. [Access-test log](logs/access_control_tests.txt) |
 | Cross-course grade write | High. Alters another professor's assigned records. | RLS checks the course, grader and enrollment. The project evidence shows an unassigned update affected zero rows and an unassigned insert was rejected. An administrator can change the teaching assignment used by these checks. | Audit and approve reassignment separately. Restrict professor updates to the fields needed for grading and test both old-row and new-row scope. [Access-test log](logs/access_control_tests.txt) · [Grade policies](../sql/004_rls.sql) |
 | Administrator misuse | High. Affects identity, teaching assignments and enrollment integrity. | Grade-table privileges are absent, while broad business-table grants permit high-impact changes to authorization inputs. Constraints preserve references. | Replace `GRANT ALL` with explicit required privileges. Approve and audit login mapping and teaching assignment changes. [Project grants](../sql/004_rls.sql) |
-| SQL injection in a future application | High. An attacker could use the service identity's permissions to disclose or change data. | The repository is a database demonstration. Grants and RLS limit normal role access. A shared, overprivileged service role would weaken those limits. | Bind data as parameters in the application, allowlist dynamic identifiers, and verify the authenticated identity under connection pooling. Test at the application query boundary once it exists. [Login mapping and RLS](../sql/004_rls.sql) |
-| Network interception | High. Queries and results could expose personal data and grades. | SSL is off in the recorded baseline and the port is published. SCRAM protects the authentication exchange, while the TCP session can carry plaintext. | Enforce TLS using scoped `hostssl` rules and clients with certificate and hostname verification. Verify plaintext connections are rejected. [Baseline output](logs/default_config.txt) · [PostgreSQL TLS](https://www.postgresql.org/docs/16/ssl-tcp.html) |
-| Stolen backup or volume | High. Exposes multiple tables and historical snapshots. | The backup is a custom-format dump and the script applies no encryption. PostgreSQL grants and RLS govern live database access. File access is controlled independently. | Encrypt dumps and storage with separately managed keys. Restrict access to media and export locations, and verify that encrypted backups can be restored. [Backup script](../scripts/backup.sh) · [Backup evidence](logs/backup_restore.txt) |
-| Weak or known credentials | High. Compromise lets an attacker act with the role's privileges. | SCRAM is the baseline. Demonstration credentials are predictable, local trust permits passwordless connections, and no policy is configured for strength or rotation. | Replace demo credentials, isolate bootstrap credentials, scope HBA and network access, and monitor failed authentications. [Compose configuration](../docker-compose.yml) · [Role setup](../sql/002_roles.sql) |
+| SQL injection in an application | High. An attacker could use the service identity's permissions to disclose or change data. | The demo web interface has no database account of its own. Each person uses their own login, form input is bound as parameters, and grants and RLS limit what any statement can reach. The security tests run injected SQL under a student login, and the web test sends one payload through the course search. The demo SQL console must not exist in production. A shared, overprivileged service role would weaken these limits. | Keep binding data as parameters, allowlist dynamic identifiers, and verify the authenticated identity under connection pooling. Test every form at the application query boundary. [Security tests](logs/security_tests.txt) · [Web test](logs/web_smoke_test.txt) · [Login mapping and RLS](../sql/004_rls.sql) |
+| Network interception | High. Queries and results could expose personal data and grades. | SSL was off in the recorded baseline. The server now requires TLS 1.3 through `hostssl` rules, rejects plaintext TCP, and is published on `127.0.0.1` only. The tests confirm both and connect with `verify-full`. The certificate comes from a project CA. | Use a university PKI certificate and keep `verify-full` in every client. [Security tests](logs/security_tests.txt) · [Baseline output](logs/default_config.txt) · [PostgreSQL TLS](https://www.postgresql.org/docs/16/ssl-tcp.html) |
+| Stolen backup or volume | High. Exposes multiple tables and historical snapshots. | Dumps, base backups and archived WAL are encrypted with GnuPG AES-256, and restores from them are tested. Phone numbers and audit snapshots are also column-encrypted with keys kept outside the database. Grades are plaintext inside the volume, and volume encryption depends on the host. The early sample dump in `evidence/backups` is unencrypted and contains demonstration data only. | Enable and check full-disk encryption on the host. Keep the keys apart from the backups and restrict access to media and export locations. [Backup script](../scripts/backup.sh) · [Restore drill](logs/restore_drill.txt) · [Encryption](encryption_and_backup.md) |
+| Weak or known credentials | High. Compromise lets an attacker act with the role's privileges. | SCRAM is required for every connection, including the local socket. The superuser password is a generated Docker secret and that login is refused over TCP. Demonstration credentials are predictable, and no policy is configured for strength or rotation. | Replace demo credentials, enforce strength and rotation, and monitor failed authentications. [Compose configuration](../docker-compose.yml) · [Role setup](../sql/002_roles.sql) |
 | Database or host insider | High. A privileged operator can read protected data or undermine its integrity. | Role grants and RLS constrain project actors. Superusers bypass RLS and Docker/host administrators can control the underlying cluster and directory. | Restrict privileged access, use named operator accounts, require review of privileged changes, and send audit events to independently controlled storage. [PostgreSQL row security](https://www.postgresql.org/docs/16/ddl-rowsecurity.html) |
-| Audit disclosure or misattribution | High. Reveals restricted values and weakens investigations. | The `SECURITY DEFINER` trigger stores full row snapshots and records `current_user`, the function owner in that execution context. The Docker test logged an update by `prof1` under `postgres` and retained the grade value. The auditor can change the review flag. | Record the authenticated actor, minimize logged fields, restrict log readers, and retain an independently protected record of review decisions. [Docker audit output](logs/docker_baseline.txt) · [Trigger definition](../sql/001_schema.sql) · [PostgreSQL session information](https://www.postgresql.org/docs/16/functions-info.html) |
+| Audit disclosure or misattribution | High. Reveals restricted values and weakens investigations. | In the baseline, the `SECURITY DEFINER` trigger recorded the function owner, so an update by `prof1` appeared under `postgres`. It now records `session_user` and encrypts each full row snapshot with a key that only the auditor role can use. The auditor can change the review flag, and the superuser can bypass both controls. | Minimize logged fields and retain an independently protected record of review decisions. [Docker audit output](logs/docker_baseline.txt) · [Trigger definition](../sql/001_schema.sql) · [PostgreSQL session information](https://www.postgresql.org/docs/16/functions-info.html) |
 
 ### Updated Part 1 diagrams
 
@@ -109,4 +118,4 @@ Ratings assume a deployment with real student data. **High** indicates potential
 
 ![Chen entity relationship diagram showing users and their roles, courses, enrollments, grades, and the audit log](entity_relationship_diagram.svg)
 
-*Figure 2. Entity relationship diagram in Chen notation.* The student and course identify each enrollment. The enrollment identifies its optional grade, and the GRADES relationship represents the grade's `graded_by` foreign key to a professor. The numbers give the minimum and maximum participation per entity. The dashed REVIEWS relationship allows any auditor to review any entry. The database stores a review flag and the audit event's actor name, and the figure shows all seven audit fields. [Original Part 1 figures](../Instructions/Database_Project.pdf) · [Implemented schema](../sql/001_schema.sql)
+*Figure 2. Entity relationship diagram in Chen notation.* The student and course identify each enrollment. The enrollment identifies its optional grade, and the GRADES relationship represents the grade's `graded_by` foreign key to a professor. The numbers give the minimum and maximum participation per entity. The dashed MANAGES links show the administrator's permissions on users, courses, and enrollments. The dashed REVIEWS link allows any auditor to review any entry. The database stores a review flag and the audit event's actor name, and the figure shows all seven audit fields. [Original Part 1 figures](../Instructions/Database_Project.pdf) · [Implemented schema](../sql/001_schema.sql)

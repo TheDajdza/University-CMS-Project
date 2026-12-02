@@ -1,4 +1,4 @@
-# Web interface smoke test - 2026-12-01 23:00:10 UTC
+# Web interface smoke test - 2026-12-02 09:30:09 UTC
 
 == login page is served ==
 found: Demonstration accounts
@@ -80,6 +80,62 @@ PASS: admin1 removes an ungraded enrollment
 403
 PASS: admin1 cannot use auditor pages (HTTP 403 or 405)
 
+== admin1 cancels NET202 ==
+found: Set course status: 1 row
+PASS: admin1 cancels NET202
+
+== admin1 cannot enroll a student in cancelled NET202 ==
+found: Cannot enroll in cancelled course 102
+PASS: admin1 cannot enroll a student in cancelled NET202
+
+== admin1 marks student2 as graduated ==
+found: Set student account status: 1 row
+PASS: admin1 marks student2 as graduated
+
+== a professor cannot be marked as graduated (CHECK constraint) ==
+found: users_account_status_check
+PASS: a professor cannot be marked as graduated (CHECK constraint)
+
+== student1 sees NET202 as cancelled ==
+found: class="pill off">cancelled
+PASS: student1 sees NET202 as cancelled
+
+== student1 cannot enroll in cancelled NET202 ==
+found: Cannot enroll in cancelled course 102
+PASS: student1 cannot enroll in cancelled NET202
+
+== student1 cannot change a course status ==
+found: permission denied for table courses
+PASS: student1 cannot change a course status
+
+== student1 cannot change its account status ==
+found: permission denied for table users
+PASS: student1 cannot change its account status
+
+== graduated student2 signs in but sees no records ==
+found: PostgreSQL returns no records for this login
+PASS: graduated student2 signs in but sees no records
+
+== graduated student2 reads 0 courses, enrollments and grades ==
+found: <td>0</td>
+PASS: graduated student2 reads 0 courses, enrollments and grades
+
+== graduated student2 cannot enroll ==
+found: Enroll in course: denied by PostgreSQL
+PASS: graduated student2 cannot enroll
+
+== prof1 still sees graduated student2 in the roster ==
+found: Sam Student
+PASS: prof1 still sees graduated student2 in the roster
+
+== admin1 reopens NET202 ==
+found: Set course status: 1 row
+PASS: admin1 reopens NET202
+
+== admin1 reactivates student2 ==
+found: Set student account status: 1 row
+PASS: admin1 reactivates student2
+
 == auditor1 sees grade changes attributed to prof1 ==
 found: <strong>prof1</strong>
 PASS: auditor1 sees grade changes attributed to prof1
@@ -92,4 +148,4 @@ PASS: auditor1 sees decrypted snapshots
 found: Denied by PostgreSQL
 PASS: auditor1 cannot decrypt personal data
 
-== Summary: 23 passed, 0 failed ==
+== Summary: 37 passed, 0 failed ==

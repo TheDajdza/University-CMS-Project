@@ -1,69 +1,69 @@
-# Backup and recovery drill - 2026-12-01 23:00:24 UTC (non-destructive)
+# Backup and recovery drill - 2026-12-02 09:31:33 UTC (non-destructive)
 
 == 1. Fingerprint of the source database ==
-       ?column?       |                                                         count                                                         
-----------------------+-----------------------------------------------------------------------------------------------------------------------
+       ?column?       |                                                              count                                                               
+----------------------+----------------------------------------------------------------------------------------------------------------------------------
  database_connect_acl | admin_role=c/postgres,auditor_role=c/postgres,postgres=CTc/postgres,professor_role=c/postgres,student_role=c/postgres
- md5.audit_log        | f56a63598aeb0fefb36ccbad20817e88
- md5.courses          | 7e0b83e53ee0088e0b5fbe500dbe26ed
+ md5.audit_log        | 2a0b268b6b737373eddf397007d074e9
+ md5.courses          | 3c4c380569357d386ac684f8ee7cbdaf
  md5.decrypted_phones | 3adb266ced1a70baa7bea125805d4046
  md5.enrollments      | a6d561bb162ab5d87e25eb66ef636d5b
- md5.grades           | b80d1566336bedaa08b1e933687af529
- md5.users            | 0045d77626467684b12db590d3502bf2
- policies             | 18 cde6bf445562511951bea138bfaac42b
+ md5.grades           | 58b76053921931cfd0056ad9fb7e240c
+ md5.users            | 1b0adba3a87b40b45dc8cfea22e4d24e
+ policies             | 18 1b9d6d9454c5768a83a1a05087348598
  rls.enabled_forced   | audit_log:true/true,courses:true/true,enrollments:true/true,grades:true/true,users:true/true
- rows.audit_log       | 55
+ rows.audit_log       | 59
  rows.courses         | 5
  rows.enrollments     | 13
  rows.grades          | 10
  rows.users           | 16
  table_grants         | 9c6ed2d1b93d6fff93d5bd0a718d383b
- triggers             | courses_audit_trg,enrollments_audit_trg,grades_audit_trg,users_audit_trg,users_phone_encrypt_trg
+ triggers             | courses_audit_trg,enrollments_audit_trg,enrollments_require_open_course,grades_audit_trg,users_audit_trg,users_phone_encrypt_trg
 (16 rows)
 
 == 2. Encrypted logical backup ==
-Encrypted backup: backups/logical/university_cms_20261201T230026Z.dump.gpg (49807 bytes)
+Encrypted backup: backups/logical/university_cms_20261202T093135Z.dump.gpg (53780 bytes)
 
 == 3. Restore target: university_cms_restore (source database untouched) ==
 
-== 4. Restore from backups/logical/university_cms_20261201T230026Z.dump.gpg ==
-university_cms_20261201T230026Z.dump.gpg: OK
+== 4. Restore from backups/logical/university_cms_20261202T093135Z.dump.gpg ==
+university_cms_20261202T093135Z.dump.gpg: OK
 NOTICE:  database "university_cms_restore" does not exist, skipping
 DROP DATABASE
 CREATE DATABASE
 REVOKE
 GRANT
-Restored backups/logical/university_cms_20261201T230026Z.dump.gpg into university_cms_restore
+Restored backups/logical/university_cms_20261202T093135Z.dump.gpg into university_cms_restore
  table_name  | count 
 -------------+-------
  users       |    16
  courses     |     5
  enrollments |    13
  grades      |    10
- audit_log   |    55
+ audit_log   |    59
 (5 rows)
 
-Restore took 6 s
+Restore took 7 s
 
 == 5. Fingerprint of the restored database ==
-       ?column?       |                                                         count                                                         
-----------------------+-----------------------------------------------------------------------------------------------------------------------
+       ?column?       |                                                              count                                                               
+----------------------+----------------------------------------------------------------------------------------------------------------------------------
  database_connect_acl | admin_role=c/postgres,auditor_role=c/postgres,postgres=CTc/postgres,professor_role=c/postgres,student_role=c/postgres
- md5.audit_log        | f56a63598aeb0fefb36ccbad20817e88
- md5.courses          | 7e0b83e53ee0088e0b5fbe500dbe26ed
+ md5.audit_log        | 2a0b268b6b737373eddf397007d074e9
+ md5.courses          | 3c4c380569357d386ac684f8ee7cbdaf
  md5.decrypted_phones | 3adb266ced1a70baa7bea125805d4046
  md5.enrollments      | a6d561bb162ab5d87e25eb66ef636d5b
- md5.grades           | b80d1566336bedaa08b1e933687af529
- md5.users            | 0045d77626467684b12db590d3502bf2
- policies             | 18 cde6bf445562511951bea138bfaac42b
+ md5.grades           | 58b76053921931cfd0056ad9fb7e240c
+ md5.users            | 1b0adba3a87b40b45dc8cfea22e4d24e
+ policies             | 18 1b9d6d9454c5768a83a1a05087348598
  rls.enabled_forced   | audit_log:true/true,courses:true/true,enrollments:true/true,grades:true/true,users:true/true
- rows.audit_log       | 55
+ rows.audit_log       | 59
  rows.courses         | 5
  rows.enrollments     | 13
  rows.grades          | 10
  rows.users           | 16
  table_grants         | 9c6ed2d1b93d6fff93d5bd0a718d383b
- triggers             | courses_audit_trg,enrollments_audit_trg,grades_audit_trg,users_audit_trg,users_phone_encrypt_trg
+ triggers             | courses_audit_trg,enrollments_audit_trg,enrollments_require_open_course,grades_audit_trg,users_audit_trg,users_phone_encrypt_trg
 (16 rows)
 
 == restored fingerprint is identical to the source (data, policies, grants, triggers) ==

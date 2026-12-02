@@ -289,7 +289,7 @@ def dashboard():
     q = request.args.get("q", "")
     search = None
     if q and role in ("student", "professor", "admin"):
-        search_sql = "SELECT course_id, course_code, title FROM courses WHERE course_code ILIKE %s OR title ILIKE %s ORDER BY course_code"
+        search_sql = "SELECT course_id, course_code, title, status FROM courses WHERE course_code ILIKE %s OR title ILIKE %s ORDER BY course_code"
         rows, err = safe_query(search_sql, (f"%{q}%", f"%{q}%"))
         search = {"q": q, "rows": rows, "error": err, "sql": search_sql}
     data = {"student": student_data, "professor": professor_data,
@@ -303,12 +303,12 @@ def student_data():
         SELECT c.course_code, c.title, g.grade_value, g.graded_at::date AS graded_on
         FROM grades g JOIN courses c USING (course_id) ORDER BY c.course_code""")
     enrollments, e3 = safe_query("""
-        SELECT e.course_id, c.course_code, c.title, e.status, g.grade_value IS NOT NULL AS graded
+        SELECT e.course_id, c.course_code, c.title, c.status AS course_status, e.status, g.grade_value IS NOT NULL AS graded
         FROM enrollments e JOIN courses c USING (course_id)
         LEFT JOIN grades g ON g.student_id = e.student_id AND g.course_id = e.course_id
         ORDER BY c.course_code""")
     catalogue, e4 = safe_query("""
-        SELECT c.course_id, c.course_code, c.title,
+        SELECT c.course_id, c.course_code, c.title, c.status,
                EXISTS (SELECT 1 FROM enrollments e WHERE e.course_id = c.course_id) AS enrolled
         FROM courses c ORDER BY c.course_code""")
     return {"profile": profile[0] if profile else None, "grades": grades,
@@ -317,7 +317,7 @@ def student_data():
 
 
 def professor_data():
-    courses, e1 = safe_query("SELECT course_id, course_code, title FROM courses ORDER BY course_code")
+    courses, e1 = safe_query("SELECT course_id, course_code, title, status FROM courses ORDER BY course_code")
     roster, e2 = safe_query("""
         SELECT e.course_id, c.course_code, e.student_id, d.full_name, d.email, d.phone,
                e.status, g.grade_value, g.graded_at::date AS graded_on
@@ -331,10 +331,10 @@ def professor_data():
 
 def admin_data():
     users, e1 = safe_query("""
-        SELECT user_id, db_username, full_name, email, crypto.decrypt_pii(phone) AS phone, role
+        SELECT user_id, db_username, full_name, email, crypto.decrypt_pii(phone) AS phone, role, account_status
         FROM users ORDER BY user_id""")
     courses, e2 = safe_query("""
-        SELECT c.course_id, c.course_code, c.title, c.professor_id, u.full_name AS professor
+        SELECT c.course_id, c.course_code, c.title, c.status, c.professor_id, u.full_name AS professor
         FROM courses c JOIN users u ON u.user_id = c.professor_id ORDER BY c.course_code""")
     enrollments, e3 = safe_query("""
         SELECT e.student_id, u.full_name, e.course_id, c.course_code, e.status
@@ -473,6 +473,24 @@ def admin_assign_professor():
     return back()
 
 
+@app.post("/admin/course/status")
+@roles("admin")
+def admin_course_status():
+    act("Set course status",
+        "UPDATE courses SET status = %s WHERE course_id = %s RETURNING course_code, status",
+        (request.form.get("status", ""), form_int("course_id")))
+    return back()
+
+
+@app.post("/admin/account/status")
+@roles("admin")
+def admin_account_status():
+    act("Set student account status",
+        "UPDATE users SET account_status = %s WHERE user_id = %s AND role = 'student' RETURNING user_id, account_status",
+        (request.form.get("account_status", ""), form_int("student_id")))
+    return back()
+
+
 @app.post("/auditor/review")
 @roles("auditor")
 def auditor_review():
@@ -497,6 +515,10 @@ ATTEMPTS = {
         ("Read the audit log", "SELECT * FROM audit_log LIMIT 5", "Only the auditor may read it."),
         ("Read the encryption key file", "SELECT pg_read_file('/run/secrets/pgcrypto_pii_key')",
          "Only the superuser can read server files."),
+        ("Cancel a course", "UPDATE courses SET status = 'cancelled' WHERE course_id = 102",
+         "Students have no UPDATE privilege on courses."),
+        ("Change my account status", "UPDATE users SET account_status = 'active' WHERE db_username = current_user",
+         "Only administrators may change an account status."),
     ],
     "professor": [
         ("Change a grade in ALG301 (prof2's course)", "UPDATE grades SET grade_value = 0 WHERE course_id = 103",
@@ -515,6 +537,8 @@ ATTEMPTS = {
         ("Read the audit log", "SELECT * FROM audit_log LIMIT 5", "Only the auditor may read it."),
         ("Disable row-level security on grades", "ALTER TABLE grades DISABLE ROW LEVEL SECURITY",
          "Only the table owner can change RLS."),
+        ("Mark a professor as graduated", "UPDATE users SET account_status = 'graduated' WHERE db_username = 'prof1'",
+         "A CHECK constraint allows graduation for students only."),
     ],
     "auditor": [
         ("Read grades", "SELECT * FROM grades", "Auditors have no access to business tables."),

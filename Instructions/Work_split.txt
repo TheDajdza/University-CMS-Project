@@ -164,7 +164,8 @@ Completed on 1 December 2026 (all verified on a freshly initialised container):
 Still needed:
 - Check whether the demo laptop's drive encryption (Device encryption / BitLocker) is on,
   as administrator, and mention the result in the slides.
-- Application-level SQL injection tests once a web application exists.
+- The demo web interface is tested with one injection payload (course search); its other forms
+  use bound parameters but are not attacked individually.
 
 ## Person D: Presentation, video, README and risks
 
