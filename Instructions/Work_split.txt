@@ -16,19 +16,18 @@ DONE:
 - Core access-control tests and a backup/restore demonstration
 - Evidence report and terminal-style evidence in evidence/
 - Baseline installation and configuration review against fresh PostgreSQL 16 containers
+- TLS 1.3 with hostssl-only pg_hba.conf, plaintext and remote-superuser connections rejected
+- pgcrypto column encryption of users.phone and audit_log snapshots (two keys, Docker secrets)
+- Encrypted logical dumps, base backups and WAL archive (GnuPG AES-256)
+- Backup schedule, retention, RPO/RTO and recovery procedures (evidence/encryption_and_backup.md)
+- Full security test suite, restore drill, disaster-recovery drill, PITR test and web smoke test: 120/120 passing
+  (logs in evidence/logs/, recorded 2 December 2026 on a fresh container)
+- Local demo web interface (web/, http://localhost:8080) using per-user database logins
 
-PARTIALLY DONE:
-- Docker Compose setup
-- README and test automation
-- pgcrypto extension setup
-- Backup scripts
+DOCUMENTED, HOST-LEVEL (not enforceable from the repository):
+- Volume encryption at rest (BitLocker / Windows Device encryption / LUKS procedure documented)
 
 NOT DONE:
-- TLS configuration and hostssl enforcement
-- Actual encryption of sensitive column values
-- Encrypted backups and at-rest volume encryption
-- Full security test suite, including SQL injection and plaintext connection tests
-- Backup schedule, WAL archiving or base-backup strategy
 - Presentation slides and final ZIP
 - Two-user video recording
 
@@ -142,26 +141,30 @@ Implemented:
 - [DONE] Backup evidence is stored in evidence/backups/university_cms_evidence.dump.
 - [DONE] Restore output is stored in evidence/logs/backup_restore.txt.
 
+Completed on 1 December 2026 (all verified on a freshly initialised container):
+- [DONE] TLS: ssl=on, TLS 1.3 minimum, certificate from scripts/setup_secrets.sh (keys git-ignored).
+- [DONE] docker/pg_hba.conf: hostssl-only for the project databases, SCRAM on the socket too,
+  superuser rejected over TCP, every plaintext TCP connection rejected; port bound to 127.0.0.1.
+- [DONE] Plaintext rejection, certificate host-name verification and auth failures are tested.
+- [DONE] Column encryption with pgcrypto (AES-256): users.phone (PII key) and audit_log.record_key
+  snapshots (audit key). Keys are Docker secrets, never in tables or dumps. Grades stay numeric
+  under RLS; the justification is in evidence/encryption_and_backup.md.
+- [DONE] Audit entries now record session_user (the real login) instead of the function owner.
+- [DONE] Volume encryption: host-level procedure documented (BitLocker / Device encryption / LUKS).
+- [DONE] Encrypted backups: scripts/backup.sh (nightly pg_dump), scripts/base_backup.sh (weekly
+  pg_basebackup) and continuous WAL archiving (docker/archive_wal.sh), all GnuPG AES-256.
+- [DONE] Schedule and retention: scripts/backup_schedule.cron; RPO 5 min, RTO < 1 h.
+- [DONE] scripts/test_security.sh: 54 checks (TLS, auth, privilege bypass, SQL injection,
+  encryption, key isolation, encrypted backups/WAL).
+- [DONE] scripts/test_restore.sh (non-destructive and --destructive disaster drill with
+  fingerprint comparison) and scripts/test_pitr.sh (point-in-time recovery before an incident).
+- [DONE] Logs: evidence/logs/{hardened_config,security_tests,restore_drill,
+  disaster_recovery_drill,pitr_test,access_control_tests}.txt
+
 Still needed:
-- [NOT DONE] Enable TLS and ssl=on with a certificate/key pair.
-- [NOT DONE] Configure pg_hba.conf with hostssl-only rules for remote/database connections.
-- [NOT DONE] Test and demonstrate a plaintext connection being rejected when TLS is required.
-- [NOT DONE] Encrypt sensitive grade values or justify why PostgreSQL RLS and volume protection
-  are sufficient instead of column-level encryption.
-- [NOT DONE] Integrate an explicit pgp_sym_encrypt/pgp_sym_decrypt pattern only if the team
-  chooses reversible column encryption. Key material must not be committed to the repository.
-- [NOT DONE] Configure at-rest encryption for the Docker volume or host storage.
-- [NOT DONE] Encrypt backup files and document backup key management.
-- [NOT DONE] Configure nightly pg_dump, WAL archiving or periodic base backups.
-- [NOT DONE] Choose and document backup retention, update frequency and recovery objectives.
-- [NOT DONE] Test SQL injection attempts against the parameterized application interface or psql.
-  A database-only implementation cannot itself demonstrate application SQL injection.
-- [NOT DONE] Test direct bypass attempts such as SELECT after table-level privilege removal,
-  cross-course updates, own-course restrictions and user-table access.
-- [NOT DONE] Test plaintext connection rejection and role authentication failures.
-- [NOT DONE] Produce screenshots or terminal logs for every final security test.
-- [NOT DONE] Demonstrate the full destructive recovery procedure on a disposable database,
-  including comparison of row counts and key data after restore.
+- Check whether the demo laptop's drive encryption (Device encryption / BitLocker) is on,
+  as administrator, and mention the result in the slides.
+- Application-level SQL injection tests once a web application exists.
 
 ## Person D: Presentation, video, README and risks
 
@@ -225,13 +228,13 @@ Before submission:
 
 - [x] Sensitivity and threat document
 - [x] Updated Part 1 diagrams
-- [ ] TLS-enabled database configuration
-- [ ] Column or at-rest encryption decision and implementation
-- [ ] Encrypted backup strategy
-- [ ] Complete security test log
-- [ ] Restore demonstration and verification evidence
+- [x] TLS-enabled database configuration
+- [x] Column or at-rest encryption decision and implementation
+- [x] Encrypted backup strategy
+- [x] Complete security test log
+- [x] Restore demonstration and verification evidence
 - [ ] Final presentation slides
 - [ ] Two-user video recording
-- [ ] Updated README
+- [x] Updated README (sections 5-7; team table currently empty)
 - [ ] Final ZIP archive
 - [ ] Names and student IDs in all submission documents and slides

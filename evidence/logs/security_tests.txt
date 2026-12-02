@@ -1,0 +1,290 @@
+# Security tests - 2026-12-01 22:59:05 UTC
+
+########## 1. Encryption in transit (TLS) ##########
+== server has TLS enabled, TLS 1.3 minimum, SCRAM password hashing ==
+ ssl | min_tls |      pw       
+-----+---------+---------------
+ on  | TLSv1.3 | scram-sha-256
+(1 row)
+PASS: server has TLS enabled, TLS 1.3 minimum, SCRAM password hashing
+
+== student1 session is TLS 1.3 with an AEAD cipher ==
+ me | ssl | version |         cipher         
+----+-----+---------+------------------------
+ t  | t   | TLSv1.3 | TLS_AES_256_GCM_SHA384
+(1 row)
+PASS: student1 session is TLS 1.3 with an AEAD cipher
+
+== plaintext TCP connection is rejected (sslmode=disable) ==
+psql: error: connection to server at "localhost" (::1), port 5432 failed: FATAL:  pg_hba.conf rejects connection for host "::1", user "student1", database "university_cms", no encryption
+PASS: plaintext TCP connection is rejected (sslmode=disable) (denied as expected)
+
+== client refuses a certificate that does not match the host name (172.18.0.2) ==
+psql: error: connection to server at "172.18.0.2", port 5432 failed: server certificate for "localhost" (and 2 other names) does not match host name "172.18.0.2"
+PASS: client refuses a certificate that does not match the host name (172.18.0.2) (denied as expected)
+
+== superuser login over the network is rejected, even with TLS ==
+psql: error: connection to server at "localhost" (::1), port 5432 failed: FATAL:  pg_hba.conf rejects connection for host "::1", user "postgres", database "university_cms", SSL encryption
+PASS: superuser login over the network is rejected, even with TLS (denied as expected)
+
+== port is published on the host loopback interface only ==
+127.0.0.1:5432
+PASS: port is published on the host loopback interface only
+
+== server certificate is signed by the project CA and valid for localhost ==
+tls/server.crt: OK
+PASS: server certificate is signed by the project CA and valid for localhost
+
+########## 2. Authentication ##########
+== wrong password is rejected ==
+psql: error: connection to server at "localhost" (::1), port 5432 failed: FATAL:  password authentication failed for user "student1"
+PASS: wrong password is rejected (denied as expected)
+
+== unknown user is rejected ==
+psql: error: connection to server at "localhost" (::1), port 5432 failed: FATAL:  password authentication failed for user "mallory"
+PASS: unknown user is rejected (denied as expected)
+
+== group role student_role cannot log in ==
+psql: error: connection to server at "localhost" (::1), port 5432 failed: FATAL:  password authentication failed for user "student_role"
+PASS: group role student_role cannot log in (denied as expected)
+
+== every login role has a SCRAM-SHA-256 verifier (no MD5 or plaintext) ==
+ rolname 
+---------
+(0 rows)
+PASS: every login role has a SCRAM-SHA-256 verifier (no MD5 or plaintext)
+
+== failed logins are written to the server log ==
+postgres-1  | 2026-12-01 22:59:13.974 UTC [403] FATAL:  password authentication failed for user "student1"
+postgres-1  | 2026-12-01 22:59:14.936 UTC [410] FATAL:  password authentication failed for user "mallory"
+postgres-1  | 2026-12-01 22:59:15.932 UTC [417] FATAL:  password authentication failed for user "student_role"
+PASS: failed logins are written to the server log
+
+########## 3. Privilege escalation and policy bypass ##########
+== student1 cannot SET ROLE admin_role ==
+ERROR:  permission denied to set role "admin_role"
+PASS: student1 cannot SET ROLE admin_role (denied as expected)
+
+== student1 cannot impersonate prof1 (SET SESSION AUTHORIZATION) ==
+ERROR:  permission denied to set session authorization "prof1"
+PASS: student1 cannot impersonate prof1 (SET SESSION AUTHORIZATION) (denied as expected)
+
+== student1 cannot disable row-level security ==
+ERROR:  must be owner of table grades
+PASS: student1 cannot disable row-level security (denied as expected)
+
+== student1 cannot drop a policy ==
+ERROR:  must be owner of relation grades
+PASS: student1 cannot drop a policy (denied as expected)
+
+== student1 cannot create objects in schema public ==
+ERROR:  permission denied for schema public
+LINE 1: CREATE TABLE public.shadow(x int);
+                     ^
+PASS: student1 cannot create objects in schema public (denied as expected)
+
+== student1 cannot TRUNCATE enrollments ==
+ERROR:  permission denied for table enrollments
+PASS: student1 cannot TRUNCATE enrollments (denied as expected)
+
+== student1 cannot read password verifiers (pg_authid) ==
+ERROR:  permission denied for table pg_authid
+PASS: student1 cannot read password verifiers (pg_authid) (denied as expected)
+
+== student1 cannot change its login mapping (db_username) ==
+ERROR:  permission denied for table users
+PASS: student1 cannot change its login mapping (db_username) (denied as expected)
+
+== prof1 cannot delete grades ==
+ERROR:  permission denied for table grades
+PASS: prof1 cannot delete grades (denied as expected)
+
+== prof1 cannot attribute a grade to another professor ==
+ERROR:  new row violates row-level security policy for table "grades"
+PASS: prof1 cannot attribute a grade to another professor (denied as expected)
+
+== prof1 cannot move a grade into prof2 course ==
+ERROR:  new row violates row-level security policy for table "grades"
+PASS: prof1 cannot move a grade into prof2 course (denied as expected)
+
+== grade range is enforced (25 > 20) ==
+ERROR:  new row for relation "grades" violates check constraint "grades_grade_value_check"
+PASS: grade range is enforced (25 > 20) (denied as expected)
+
+== admin1 cannot drop the grades table ==
+ERROR:  must be owner of table grades
+PASS: admin1 cannot drop the grades table (denied as expected)
+
+== admin1 cannot read grades through the audit log ==
+ERROR:  permission denied for table audit_log
+PASS: admin1 cannot read grades through the audit log (denied as expected)
+
+== auditor1 cannot forge an audit entry ==
+ERROR:  permission denied for table audit_log
+PASS: auditor1 cannot forge an audit entry (denied as expected)
+
+== auditor1 cannot delete audit entries ==
+ERROR:  permission denied for table audit_log
+PASS: auditor1 cannot delete audit entries (denied as expected)
+
+== every SECURITY DEFINER function pins its search_path ==
+ oid 
+-----
+(0 rows)
+PASS: every SECURITY DEFINER function pins its search_path
+
+########## 4. SQL injection ##########
+== tautology injection (OR 1=1) still returns only the caller's own rows ==
+ count 
+-------
+     1
+(1 row)
+PASS: tautology injection (OR 1=1) still returns only the caller's own rows
+
+== UNION injection into the audit log is denied ==
+ERROR:  permission denied for table audit_log
+PASS: UNION injection into the audit log is denied (denied as expected)
+
+== stacked-query injection cannot modify grades ==
+ title 
+-------
+(0 rows)
+
+ERROR:  permission denied for table grades
+PASS: stacked-query injection cannot modify grades (denied as expected)
+
+== parameterised query treats the payload as data (0 rows) ==
+PREPARE
+ course_id | title 
+-----------+-------
+(0 rows)
+PASS: parameterised query treats the payload as data (0 rows)
+
+== parameterised query returns the legitimate match ==
+PREPARE
+ course_id |       title       
+-----------+-------------------
+       101 | Database Security
+(1 row)
+PASS: parameterised query returns the legitimate match
+
+########## 5. Column encryption and key handling ##########
+== all stored phone numbers are ciphertext ==
+ count 
+-------
+     0
+(1 row)
+PASS: all stored phone numbers are ciphertext
+
+== all audit snapshots are ciphertext ==
+ count 
+-------
+     0
+(1 row)
+PASS: all audit snapshots are ciphertext
+
+== raw stored value is an OpenPGP message ==
+                                    phone                                     
+------------------------------------------------------------------------------
+ -----BEGIN PGP MESSAGE-----                                                 +
+                                                                             +
+ ww0ECQMCQ/t+kjAi9tpq0j0Bu14cYqi8ucqyoiLS5g5aLRr1T43/LGZohyWHbDXmQtRpSvcX1w/0+
+ /pm5MpA0v8GA+UlHWeJ7rkRWrqbV                                                +
+ =37kA                                                                       +
+ -----END PGP MESSAGE-----                                                   +
+ 
+(1 row)
+PASS: raw stored value is an OpenPGP message
+
+== student1 decrypts its own phone ==
+ decrypt_pii  
+--------------
+ +352 600 111
+(1 row)
+PASS: student1 decrypts its own phone
+
+== auditor1 decrypts an audit snapshot ==
+                                                                 decrypt_audit                                                                  
+------------------------------------------------------------------------------------------------------------------------------------------------
+ {"student_id":6,"course_id":101,"grade_value":17.25,"graded_by":3,"graded_by_role":"professor","graded_at":"2026-12-01T22:58:26.871458+00:00"}
+(1 row)
+PASS: auditor1 decrypts an audit snapshot
+
+== student1 cannot decrypt audit snapshots ==
+ERROR:  permission denied for function decrypt_audit
+PASS: student1 cannot decrypt audit snapshots (denied as expected)
+
+== auditor1 cannot decrypt personal data ==
+ERROR:  permission denied for function decrypt_pii
+PASS: auditor1 cannot decrypt personal data (denied as expected)
+
+== student1 cannot call the key reader ==
+ERROR:  permission denied for function read_key
+PASS: student1 cannot call the key reader (denied as expected)
+
+== student1 cannot read key files from the server ==
+ERROR:  permission denied for function pg_read_file
+PASS: student1 cannot read key files from the server (denied as expected)
+
+== the wrong key cannot decrypt (integrity of ciphertext) ==
+ERROR:  Wrong key or corrupt data
+PASS: the wrong key cannot decrypt (integrity of ciphertext) (denied as expected)
+
+== audit entries record the authenticated login, not the function owner ==
+ db_username 
+-------------
+ prof1
+(1 row)
+PASS: audit entries record the authenticated login, not the function owner
+
+== a plain pg_dump contains no plaintext phone numbers ==
+0
+PASS: a plain pg_dump contains no plaintext phone numbers
+
+== neither encryption key is stored in the database or its dumps ==
+0
+PASS: neither encryption key is stored in the database or its dumps
+
+########## 6. Encrypted backups and WAL archive ##########
+== logical backup on disk is not a readable pg_dump archive ==
+not-pgdmp
+PASS: logical backup on disk is not a readable pg_dump archive
+
+== logical backup is an OpenPGP AES-256 message ==
+gpg: AES256.CFB encrypted data
+gpg: encrypted with 1 passphrase
+# off=0 ctb=8c tag=3 hlen=2 plen=13
+:symkey enc packet: version 4, cipher 9, aead 0, s2k 3, hash 8
+	salt 76C0B9D11146F748, count 15728640 (222)
+PASS: logical backup is an OpenPGP AES-256 message
+
+== logical backup decrypts to a valid pg_dump archive ==
+PGDMP
+PASS: logical backup decrypts to a valid pg_dump archive
+
+== logical backup cannot be decrypted with a wrong passphrase ==
+gpg: AES256.CFB encrypted data
+gpg: encrypted with 1 passphrase
+gpg: decryption failed: Bad session key
+PASS: logical backup cannot be decrypted with a wrong passphrase (denied as expected)
+
+== logical backup checksum verifies ==
+university_cms_20261201T225957Z.dump.gpg: OK
+PASS: logical backup checksum verifies
+
+== WAL archiving succeeds with no failures ==
+ archived_count | failed_count |    last_archived_wal     
+----------------+--------------+--------------------------
+              1 |            0 | 000000010000000000000002
+(1 row)
+PASS: WAL archiving succeeds with no failures
+
+== archived WAL segment is encrypted ==
+gpg: AES256.CFB encrypted data
+gpg: encrypted with 1 passphrase
+# off=0 ctb=8c tag=3 hlen=2 plen=13
+:symkey enc packet: version 4, cipher 9, aead 0, s2k 3, hash 10
+	salt 2666669DCBDCA91D, count 19922944 (227)
+PASS: archived WAL segment is encrypted
+
+== Summary: 54 passed, 0 failed ==

@@ -1,16 +1,90 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    build: ./docker
+    image: university-cms-postgres:16
     environment:
       POSTGRES_DB: university_cms
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      # The superuser password is read from a Docker secret instead of being written here.
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    command:
+      - postgres
+      # Client authentication: TLS-only TCP, SCRAM everywhere (docker/pg_hba.conf).
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      - -c
+      - password_encryption=scram-sha-256
+      # Encryption in transit.
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/var/lib/postgresql/tls/server.crt
+      - -c
+      - ssl_key_file=/var/lib/postgresql/tls/server.key
+      - -c
+      - ssl_min_protocol_version=TLSv1.3
+      # Connection auditing (both were off in the baseline review).
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
+      # Continuous WAL archiving for point-in-time recovery; segments are encrypted.
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=/usr/local/bin/archive_wal.sh %p %f
+      - -c
+      - archive_timeout=300
+    # Published on the loopback interface only, not on every host interface.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
+    secrets:
+      - postgres_password
+      - pgcrypto_pii_key
+      - pgcrypto_audit_key
+      - backup_passphrase
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./sql:/docker-entrypoint-initdb.d:ro
+      - ./tls/server.crt:/tls-src/server.crt:ro
+      - ./tls/server.key:/tls-src/server.key:ro
+      - ./tls/ca.crt:/tls-src/ca.crt:ro
       - ./backups:/backups
+    healthcheck:
+      # Probe the Unix socket (the superuser may not use TCP) and require the final server,
+      # not the init-time temporary server, which listens on no TCP address.
+      test: ["CMD-SHELL", "pg_isready -q -U postgres -d university_cms && [ \"$$(sed -n 6p /var/lib/postgresql/data/postmaster.pid)\" = \"*\" ]"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Local demonstration web interface (http://localhost:8080). It has no database account:
+  # each person signs in with their own PostgreSQL login over TLS (verify-full).
+  web:
+    build: ./web
+    image: university-cms-web:demo
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_NAME: university_cms
+      DB_SSLROOTCERT: /certs/ca.crt
+    volumes:
+      - ./tls/ca.crt:/certs/ca.crt:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+
+# Generated locally by scripts/setup_secrets.sh and excluded from git.
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  pgcrypto_pii_key:
+    file: ./secrets/pgcrypto_pii_key
+  pgcrypto_audit_key:
+    file: ./secrets/pgcrypto_audit_key
+  backup_passphrase:
+    file: ./secrets/backup_passphrase
 
 volumes:
   pgdata:

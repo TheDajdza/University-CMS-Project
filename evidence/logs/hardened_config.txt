@@ -1,0 +1,40 @@
+# Hardened configuration - 2026-12-01 22:28:34 UTC
+
+           name           |               setting               |       source       
+--------------------------+-------------------------------------+--------------------
+ archive_command          | /usr/local/bin/archive_wal.sh %p %f | command line
+ archive_mode             | on                                  | command line
+ archive_timeout          | 300                                 | command line
+ hba_file                 | /etc/postgresql/pg_hba.conf         | override
+ listen_addresses         | *                                   | configuration file
+ log_connections          | on                                  | command line
+ log_disconnections       | on                                  | command line
+ password_encryption      | scram-sha-256                       | command line
+ ssl                      | on                                  | command line
+ ssl_cert_file            | /var/lib/postgresql/tls/server.crt  | command line
+ ssl_key_file             | /var/lib/postgresql/tls/server.key  | command line
+ ssl_min_protocol_version | TLSv1.3                             | command line
+ wal_level                | replica                             | default
+(13 rows)
+
+ line_number |  type   |                database                 | user_name  | address |  auth_method  
+-------------+---------+-----------------------------------------+------------+---------+---------------
+           8 | local   | {all}                                   | {all}      |         | scram-sha-256
+           9 | local   | {replication}                           | {postgres} |         | scram-sha-256
+          12 | host    | {all}                                   | {postgres} | 0.0.0.0 | reject
+          13 | host    | {all}                                   | {postgres} | ::      | reject
+          16 | hostssl | {university_cms,university_cms_restore} | {all}      | 0.0.0.0 | scram-sha-256
+          17 | hostssl | {university_cms,university_cms_restore} | {all}      | ::      | scram-sha-256
+          20 | host    | {all}                                   | {all}      | 0.0.0.0 | reject
+          21 | host    | {all}                                   | {all}      | ::      | reject
+(8 rows)
+
+Published port:
+127.0.0.1:5432
+
+Server certificate:
+subject=CN=localhost
+issuer=CN=University CMS demo CA
+notAfter=Jan  2 22:12:43 2028 GMT
+X509v3 Subject Alternative Name: 
+    DNS:localhost, DNS:postgres, IP Address:127.0.0.1

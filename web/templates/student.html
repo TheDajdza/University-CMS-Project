@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Student{% endblock %}
+{% block body %}
+<main>
+  <div>
+    {{ m.flashes() }}{{ m.errors_box(errors) }}
+    <section>
+      <h1>Welcome{% if profile %}, {{ profile.full_name }}{% endif %}</h1>
+      <p class="hint">You can see only your own profile, enrollments and grades. PostgreSQL row-level security filters every query below.</p>
+    </section>
+
+    <div class="grid2">
+      <section>
+        <h2>My grades</h2>
+        {{ m.data_table(grades, ['course_code', 'title', 'grade_value', 'graded_on'], "No grades yet.") }}
+      </section>
+      <section>
+        <h2>My contact details</h2>
+        {% if profile %}
+        <form method="post" action="{{ url_for('student_contact') }}">
+          {{ m.csrf() }}
+          <div class="row">
+            <label>Email <input name="email" value="{{ profile.email }}" size="26" required></label>
+            <label>Phone <input name="phone" value="{{ profile.phone or '' }}" size="14"></label>
+            <button type="submit">Save</button>
+          </div>
+        </form>
+        <details style="margin-top:8px"><summary>How the phone number is stored</summary>
+          <p class="hint">Encrypted with AES-256 by a database trigger (pgcrypto). This is the stored value; you see the decrypted
+            number because <code>crypto.decrypt_pii()</code> is granted to students for rows they can already read.</p>
+          <div class="cipher">{{ profile.phone_stored }}</div>
+        </details>
+        {% endif %}
+      </section>
+    </div>
+
+    <section>
+      <h2>My enrollments</h2>
+      {% if enrollments %}
+      <table>
+        <tr><th>Course</th><th>Title</th><th>Status</th><th>Graded</th><th></th></tr>
+        {% for e in enrollments %}
+        <tr>
+          <td>{{ e.course_code }}</td><td>{{ e.title }}</td><td>{{ e.status }}</td>
+          <td>{% if e.graded %}<span class="pill on">graded</span>{% else %}<span class="pill">not graded</span>{% endif %}</td>
+          <td>
+            <form class="inline" method="post" action="{{ url_for('student_drop') }}">
+              {{ m.csrf() }}<input type="hidden" name="course_id" value="{{ e.course_id }}">
+              <button class="small danger" type="submit" title="{{ 'The database will refuse: graded enrollments cannot be dropped' if e.graded else 'Drop this course' }}">Drop</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+      <p class="hint">Dropping a graded course is refused by the delete policy (0 rows affected), even though the button is shown.</p>
+      {% else %}<p class="hint">You are not enrolled in any course.</p>{% endif %}
+    </section>
+
+    <section>
+      <h2>Course catalogue</h2>
+      <table>
+        <tr><th>Code</th><th>Title</th><th></th></tr>
+        {% for c in catalogue %}
+        <tr>
+          <td>{{ c.course_code }}</td><td>{{ c.title }}</td>
+          <td>
+            {% if c.enrolled %}<span class="pill on">enrolled</span>{% else %}
+            <form class="inline" method="post" action="{{ url_for('student_enroll') }}">
+              {{ m.csrf() }}<input type="hidden" name="course_id" value="{{ c.course_id }}">
+              <button class="small" type="submit">Enroll</button>
+            </form>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+    </section>
+
+    {{ m.search_panel(search, 'student') }}
+    {{ m.attempts_panel(attempts) }}
+    {{ m.console_panel(us) }}
+  </div>
+  {{ m.activity_panel(us) }}
+</main>
+{% endblock %}

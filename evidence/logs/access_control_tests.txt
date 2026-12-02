@@ -1,21 +1,26 @@
-== student1 reads own grades ==
+# Access-control tests - 2026-12-01 22:58:35 UTC
+
+== student1 reads only its own grades (3 rows, all student_id 6) ==
  student_id | course_id | grade_value 
 ------------+-----------+-------------
           6 |       101 |       16.50
           6 |       103 |       17.00
           6 |       105 |       19.00
 (3 rows)
+PASS: student1 reads only its own grades (3 rows, all student_id 6)
 
 == student1 cannot read student2 grades ==
  student_id | course_id | grade_value 
 ------------+-----------+-------------
 (0 rows)
 PASS: student1 cannot read student2 grades
+
 == student1 cannot read student2 identity ==
  user_id | full_name 
 ---------+-----------
 (0 rows)
 PASS: student1 cannot read student2 identity
+
 == student1 cannot update another student identity ==
  user_id 
 ---------
@@ -23,98 +28,148 @@ PASS: student1 cannot read student2 identity
 
 UPDATE 0
 PASS: student1 cannot update another student identity
-== student1 updates own contact fields ==
+
+== student1 updates own phone (stored encrypted, decrypted on read) ==
  user_id |    phone     
 ---------+--------------
        6 | +352 600 111
 (1 row)
 
 UPDATE 1
+PASS: student1 updates own phone (stored encrypted, decrypted on read)
+
 == student1 cannot update own role ==
 ERROR:  permission denied for table users
-PASS: student1 cannot update own role denied
-== student1 may insert its own enrollment ==
- student_id | course_id | student_role | status 
-------------+-----------+--------------+--------
-          6 |       102 | student      | active
+PASS: student1 cannot update own role (denied as expected)
+
+== student1 enrolls itself in course 102 ==
+ student_id | course_id 
+------------+-----------
+          6 |       102
 (1 row)
 
 INSERT 0 1
-== student1 cannot insert another student enrollment ==
+PASS: student1 enrolls itself in course 102
+
+== student1 cannot enroll another student ==
 ERROR:  new row violates row-level security policy for table "enrollments"
-PASS: student1 cannot insert another student enrollment denied
-== student1 deletes only own ungraded enrollment ==
+PASS: student1 cannot enroll another student (denied as expected)
+
+== student1 drops its own ungraded enrollment ==
  student_id | course_id 
 ------------+-----------
           6 |       102
 (1 row)
 
 DELETE 1
-== student1 cannot delete graded own enrollment ==
+PASS: student1 drops its own ungraded enrollment
+
+== student1 cannot drop a graded enrollment ==
  student_id | course_id | student_role | status 
 ------------+-----------+--------------+--------
 (0 rows)
 
 DELETE 0
-PASS: student1 cannot delete graded own enrollment
-== prof1 updates assigned course grade ==
+PASS: student1 cannot drop a graded enrollment
+
+== student1 cannot read the audit log ==
+ERROR:  permission denied for table audit_log
+PASS: student1 cannot read the audit log (denied as expected)
+
+== student1 cannot write a grade ==
+ERROR:  permission denied for table grades
+PASS: student1 cannot write a grade (denied as expected)
+
+== prof1 updates a grade in its course 101 ==
  student_id | course_id | grade_value 
 ------------+-----------+-------------
           6 |       101 |       17.25
 (1 row)
 
 UPDATE 1
-== prof1 cannot update another professor course ==
+PASS: prof1 updates a grade in its course 101
+
+== prof1 cannot update a grade in course 103 (prof2) ==
  student_id | course_id | grade_value | graded_by | graded_by_role | graded_at 
 ------------+-----------+-------------+-----------+----------------+-----------
 (0 rows)
 
 UPDATE 0
-PASS: prof1 cannot update another professor course
-== professor directory exposes assigned-course students only ==
- user_id |   full_name    
----------+----------------
-       6 | Sophie Student
-       7 | Sam Student
-       8 | Sara Student
-       9 | Sean Student
-      10 | Salma Student
-      11 | Steve Student
-      12 | Sana Student
-(7 rows)
+PASS: prof1 cannot update a grade in course 103 (prof2)
 
-== prof1 cannot insert grade for unassigned course ==
+== prof1 cannot insert a grade for course 103 (prof2) ==
 ERROR:  new row violates row-level security policy for table "grades"
-PASS: prof1 cannot insert grade for unassigned course denied
+PASS: prof1 cannot insert a grade for course 103 (prof2) (denied as expected)
+
+== prof1 directory lists only its 7 students, phones decrypted ==
+ user_id |   full_name    |    phone     
+---------+----------------+--------------
+       6 | Sophie Student | +352 600 111
+       7 | Sam Student    | +352 7
+       8 | Sara Student   | +352 8
+       9 | Sean Student   | +352 9
+      10 | Salma Student  | +352 10
+      11 | Steve Student  | +352 11
+      12 | Sana Student   | +352 12
+(7 rows)
+PASS: prof1 directory lists only its 7 students, phones decrypted
+
+== prof1 sees only courses it teaches ==
+ course_id | course_code 
+-----------+-------------
+       101 | DBS101
+       102 | NET202
+(2 rows)
+PASS: prof1 sees only courses it teaches
+
 == admin1 cannot read grades ==
 ERROR:  permission denied for table grades
-PASS: admin1 cannot read grades denied
+PASS: admin1 cannot read grades (denied as expected)
+
 == admin1 cannot insert grades ==
 ERROR:  permission denied for table grades
-PASS: admin1 cannot insert grades denied
-== auditor1 reads audit log ==
- log_id | db_username | action | table_name 
---------+-------------+--------+------------
-      1 | postgres    | INSERT | users
-      2 | postgres    | INSERT | users
-      3 | postgres    | INSERT | users
-      4 | postgres    | INSERT | users
-      5 | postgres    | INSERT | users
-      6 | postgres    | INSERT | users
-      7 | postgres    | INSERT | users
-      8 | postgres    | INSERT | users
-      9 | postgres    | INSERT | users
-     10 | postgres    | INSERT | users
-(10 rows)
+PASS: admin1 cannot insert grades (denied as expected)
 
-== auditor1 updates only reviewed flag ==
+== admin1 manages enrollments (insert and remove) ==
+INSERT 0 1
+DELETE 1
+PASS: admin1 manages enrollments (insert and remove)
+
+== admin1 cannot read the audit log ==
+ERROR:  permission denied for table audit_log
+PASS: admin1 cannot read the audit log (denied as expected)
+
+== auditor1 reads the audit log ==
+ log_id | db_username | action | table_name  
+--------+-------------+--------+-------------
+     50 | admin1      | DELETE | enrollments
+     49 | admin1      | INSERT | enrollments
+     48 | prof1       | UPDATE | grades
+     47 | student1    | DELETE | enrollments
+     46 | student1    | INSERT | enrollments
+     45 | student1    | UPDATE | users
+     44 | postgres    | INSERT | grades
+     43 | postgres    | INSERT | grades
+     42 | postgres    | INSERT | grades
+     41 | postgres    | INSERT | grades
+(10 rows)
+PASS: auditor1 reads the audit log
+
+== auditor1 sets the reviewed flag ==
  log_id | reviewed 
 --------+----------
       1 | t
 (1 row)
 
 UPDATE 1
-== student1 cannot read audit log ==
+PASS: auditor1 sets the reviewed flag
+
+== auditor1 cannot change any other audit column ==
 ERROR:  permission denied for table audit_log
-PASS: student1 cannot read audit log denied
-== all access-control tests completed ==
+PASS: auditor1 cannot change any other audit column (denied as expected)
+
+== auditor1 cannot read business tables ==
+ERROR:  permission denied for table grades
+PASS: auditor1 cannot read business tables (denied as expected)
+
+== Summary: 25 passed, 0 failed ==

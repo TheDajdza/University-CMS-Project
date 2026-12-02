@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body %}
+<main class="single">
+  <section>
+    <h1>Sign in</h1>
+    <p class="hint">Your username and password are checked by PostgreSQL itself (SCRAM-SHA-256 over TLS).
+      The web application has no database account of its own: everything you do runs under your own database login.</p>
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ url_for('login') }}" class="row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Username <input name="username" value="{{ username }}" autocomplete="username" required autofocus></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Sign in</button>
+    </form>
+  </section>
+  <section>
+    <h2>Demonstration accounts</h2>
+    <p class="hint">Public demo credentials from <code>sql/002_roles.sql</code>. They would be replaced before any real deployment.</p>
+    <table>
+      <tr><th>Login</th><th>Role</th><th>Person</th><th></th></tr>
+      {% for user, pw, role, person in accounts %}
+      <tr>
+        <td><code>{{ user }}</code></td><td>{{ role }}</td><td>{{ person }}</td>
+        <td>
+          <form class="inline" method="post" action="{{ url_for('login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="username" value="{{ user }}">
+            <input type="hidden" name="password" value="{{ pw }}">
+            <button class="small secondary" type="submit">Sign in as {{ user }}</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </section>
+</main>
+{% endblock %}

@@ -4,10 +4,7 @@ University of Luxembourg · Database Security
 
 | Team member | Student ID |
 |---|---|
-| Adin Dajdzic | 025639642C |
-| Vlad Steopoaie | 0256389043 |
-| Ganna Ghalwash | 0256396129 |
-| Oumaima Miah | 0256392808 |
+
 
 [Project instructions](Instructions/DBSec_Project_2026.pdf) · [Original Part 1 design](Instructions/Database_Project.pdf) · [Evidence guide](evidence/README.md)
 
@@ -61,13 +58,20 @@ The `student_directory` view exposes selected fields for students in a professor
 
 We created a functional database with five tables: `users`, `courses`, `enrollments`, `grades`, and `audit_log`. Primary keys, unique constraints, role-aware foreign keys, and grade range checks enforce data integrity. Triggers record business-table inserts, updates, and deletes. The representative data includes 10 students, 3 professors, 2 administrators, 1 auditor, 5 courses, 13 enrollments, and 10 grades. [Schema](sql/001_schema.sql) · [Seed data](sql/003_seed.sql) · [Recorded sample counts](evidence/logs/seed_counts.txt)
 
-From the repository root, start the database with Docker Compose.
+From the repository root, generate the secrets (passwords, encryption keys and TLS certificates), then build and start the database. The secrets are written to `secrets/` and `tls/`, which git ignores.
 
 ```bash
-docker compose up -d
+bash scripts/setup_secrets.sh
+docker compose up -d --build
 ```
 
 Docker applies the [four SQL files](sql/README.txt) in filename order when the database volume is empty. To reinitialize a demo database from the seed data, run `docker compose down -v` and then `docker compose up -d`. Removing the volume deletes the current database contents.
+
+The server accepts network connections only over TLS. Connect from the host with the project CA:
+
+```bash
+psql "host=localhost dbname=university_cms user=student1 sslmode=verify-full sslrootcert=tls/ca.crt"
+```
 
 | Demonstration login | Password | Role |
 |---|---|---|
@@ -84,36 +88,80 @@ These are local demonstration credentials. Replace them before deployment. [Role
 
 ### 6 Encryption
 
-We identified grades, personal information, audit snapshots, and backups as data that requires protection. PostgreSQL stores password verifiers using SCRAM-SHA-256, and the schema enables the `pgcrypto` extension. [Sensitivity analysis](evidence/design_and_threats.md#stored-data-sensitivity) · [Docker configuration evidence](evidence/logs/docker_baseline.txt) · [Schema](sql/001_schema.sql)
+We identified grades, personal information, audit snapshots, and backups as data that requires protection, and encrypt it at each layer.
 
-**Remaining work.** Enable TLS for database connections, decide whether to use column encryption for sensitive records, and implement storage and backup encryption with documented key management.
+- **In transit.** TLS 1.3 is required. [`pg_hba.conf`](docker/pg_hba.conf) accepts TCP only as `hostssl` and rejects every plaintext connection. The superuser cannot log in over the network, and the port is bound to `127.0.0.1`.
+- **Columns.** `pgcrypto` encrypts phone numbers and audit-log row snapshots with AES-256 in triggers, using two separate keys. The keys are Docker secrets, never stored in the database or its dumps. Only the auditor can decrypt audit snapshots. Grades stay in a `numeric` column protected by RLS; the design document explains why.
+- **Passwords and backups.** Password verifiers use SCRAM-SHA-256, including on the local socket. Dumps, base backups and archived WAL are encrypted with GnuPG AES-256.
+- **Volume.** Volume encryption is a host setting (BitLocker, Device encryption or LUKS); the procedure is documented.
+
+[Encryption and key management](evidence/encryption_and_backup.md#6-encryption) · [Schema and encryption functions](sql/001_schema.sql) · [Hardened configuration](evidence/logs/hardened_config.txt) · [Sensitivity analysis](evidence/design_and_threats.md#stored-data-sensitivity)
 
 ### 7 Testing, Backup & Recovery
 
-**Testing.** We ran the access-control suite through Docker Compose. It verified that students are limited to their own records, professors can edit grades within their assigned courses, administrator grade access is denied, and the auditor can read entries and set the review flag.
+**Testing.** Six suites run against a real container. Every login connects over TLS with a SCRAM password, and every check states its exact expected result. The recorded run on a freshly initialised database passed **120 of 120 checks**.
+
+| Suite | Checks | Covers |
+|---|---|---|
+| `test_access_control.sh` | 25 | RBAC and RLS for every actor |
+| `test_security.sh` | 54 | TLS and plaintext rejection, authentication failures, privilege escalation and policy bypass, SQL injection, column encryption and key isolation, encrypted backups and WAL |
+| `test_restore.sh` | 5 | Restores the newest encrypted dump into `university_cms_restore` and compares a fingerprint of the data, policies, grants and triggers |
+| `test_restore.sh --destructive` | 7 | Drops the live demo database, recovers it, compares the fingerprint and reruns the access suite |
+| `test_pitr.sh` | 6 | Point-in-time recovery to just before a simulated grade-tampering incident |
+| `test_web.sh` | 23 | Demo web interface: real logins per role, allowed and denied actions through the forms, injection in the search box, CSRF and security headers |
 
 ```bash
 bash scripts/test_access_control.sh
+bash scripts/test_security.sh
+bash scripts/test_restore.sh
+bash scripts/test_pitr.sh
+bash scripts/test_web.sh
 ```
 
-[Test script](scripts/test_access_control.sh) · [Recorded access-control test output](evidence/logs/access_control_tests.txt)
+[Access-control log](evidence/logs/access_control_tests.txt) · [Security log](evidence/logs/security_tests.txt) · [Restore drill](evidence/logs/restore_drill.txt) · [Disaster-recovery drill](evidence/logs/disaster_recovery_drill.txt) · [PITR log](evidence/logs/pitr_test.txt) · [Web smoke test](evidence/logs/web_smoke_test.txt)
 
-**Backup and recovery.** The backup script creates a custom-format `pg_dump` archive in `backups/`. We restored a sample archive into the separate `university_cms_restore` database and verified that it contained all 10 grades.
+**Backup and recovery.** WAL is archived continuously and encrypted, with a segment forced at least every 5 minutes. A full base backup runs weekly (newest 4 kept) and an encrypted logical dump runs nightly (14 days kept). The newest backup is restore-tested weekly, and encrypted copies go off-site. The data-loss window (RPO) is 5 minutes and the restore-time target (RTO) is under 1 hour. A restore needs the backup passphrase and both column-encryption keys, which are held in escrow separately from the backups.
 
 ```bash
-bash scripts/backup.sh
-bash scripts/restore.sh evidence/backups/university_cms_evidence.dump
-docker compose exec -T postgres psql -U postgres -d university_cms_restore \
-  -c 'SELECT count(*) FROM grades;'
+bash scripts/backup.sh          # backups/logical/university_cms_<UTC>.dump.gpg
+bash scripts/base_backup.sh     # backups/base/base_<UTC>.tar.gz.gpg
+bash scripts/restore.sh backups/logical/<file>.dump.gpg [target_database]
 ```
 
-The restore script copies its input into `backups/` and recreates `university_cms_restore`. To test a newly generated dump, pass a copy of the dump from outside `backups/`. [Backup script](scripts/backup.sh) · [Restore script](scripts/restore.sh) · [Restore evidence](evidence/logs/backup_restore.txt)
+[Backup strategy and recovery procedures](evidence/encryption_and_backup.md#backup-strategy) · [Schedule](scripts/backup_schedule.cron) · [Backup](scripts/backup.sh) · [Base backup](scripts/base_backup.sh) · [Restore](scripts/restore.sh) · [WAL archiving](docker/archive_wal.sh)
 
-**Remaining work.** Define backup frequency, retention, recovery objectives, and whether to use WAL archiving or base backups. Extend the tests to cover authentication, plaintext rejection after TLS is enabled, and SQL injection if an application query interface is added. Verify key records in a full recovery exercise.
+The original unencrypted sample dump (`evidence/backups/university_cms_evidence.dump`) predates encryption. `restore.sh` still accepts it, with a warning.
 
 ## Presentation
 
 In a real university portal, a student would sign in to add a course or check a grade, and the professor assigned to that course would enter or correct the mark. The database enforces the record boundaries described above. The design report explains the risks that would remain in that deployment and how they could be addressed. [Design and threats](evidence/design_and_threats.md#threat-assessment)
+
+### Demo web interface
+
+A small local web interface shows how a real user would interact with the database. It starts with the database and is available only on this machine.
+
+```bash
+docker compose up -d --build
+```
+
+Open <http://localhost:8080> and sign in with a demonstration account.
+
+- **No database account of its own.** Each person signs in with their own PostgreSQL login, so PostgreSQL checks the password (SCRAM over TLS with `verify-full`). Every page and form then runs under that login. Grants and row-level security decide what is shown or allowed, not the web code.
+- **One dashboard per role.**
+  - Students see their grades and enrollments, edit their contact details, and enroll in or drop courses.
+  - Professors see the roster of their own courses and set grades.
+  - Administrators manage teaching assignments and enrollments.
+  - The auditor reads the decrypted audit trail and marks entries as reviewed.
+- **Built for the video.** Each dashboard has a "Try something you are not allowed to do" panel with one-click forbidden actions. A database-activity panel lists every statement with PostgreSQL's answer (rows affected, or the exact error). The parameterised course search can be tried with an injection payload, and an SQL console runs anything you type as the signed-in user.
+- **Safeguards.** All form queries are parameterised. Forms carry CSRF tokens, the session cookie is `HttpOnly` and `SameSite=Strict`, a strict Content-Security-Policy is set, and the container runs as a non-root user.
+- **Demo only.** The SQL console and the sign-in buttons that contain demo passwords are for demonstration and must not exist in a production application.
+
+[Web application](web/app.py) · [Web smoke test](scripts/test_web.sh) · [Recorded web test](evidence/logs/web_smoke_test.txt)
+
+A suggested video script for two users:
+1. Sign in as `student1`. Show their own grades, then press "Give myself 20/20" (denied) and "Read everyone's grades" (only their own rows come back).
+2. Sign in as `prof1` in a private window or a different browser (normal windows of one browser share the sign-in cookie). Set a DBS101 grade (allowed), try 25 (CHECK constraint) and try student 13 in course 103 (row-level security).
+3. Sign in as `auditor1`. Both previous users' actions appear under their own names, with decrypted snapshots.
 
 - Use the DBMS choice, design diagram, risks, access control, encryption status, and test and recovery evidence for the 15-minute presentation. Every team member presents.
 - Prepare the final slides and record interactions as two different users to demonstrate the access restrictions.

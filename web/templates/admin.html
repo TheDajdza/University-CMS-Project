@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Administrator{% endblock %}
+{% block body %}
+<main>
+  <div>
+    {{ m.flashes() }}{{ m.errors_box(errors) }}
+    <section>
+      <h1>Administration</h1>
+      <p class="hint">Administrators manage accounts, courses, teaching assignments and enrollments, but have no privilege at all on grades or the audit log.
+        Every change here is recorded by the audit trigger.</p>
+    </section>
+
+    <div class="grid2">
+      <section>
+        <h2>Teaching assignments</h2>
+        <table>
+          <tr><th>Course</th><th>Title</th><th>Professor</th><th>Reassign</th></tr>
+          {% for c in courses %}
+          <tr>
+            <td>{{ c.course_code }}</td><td>{{ c.title }}</td><td>{{ c.professor }}</td>
+            <td>
+              <form class="inline" method="post" action="{{ url_for('admin_assign_professor') }}">
+                {{ m.csrf() }}<input type="hidden" name="course_id" value="{{ c.course_id }}">
+                <select name="professor_id">
+                  {% for p in professors %}<option value="{{ p.user_id }}" {{ 'selected' if p.user_id == c.professor_id }}>{{ p.full_name }}</option>{% endfor %}
+                </select>
+                <button class="small secondary" type="submit">Save</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+      </section>
+
+      <section>
+        <h2>Enroll a student</h2>
+        <form method="post" action="{{ url_for('admin_add_enrollment') }}" class="row">
+          {{ m.csrf() }}
+          <label>Student
+            <select name="student_id">{% for s in students %}<option value="{{ s.user_id }}">{{ s.user_id }} · {{ s.full_name }}</option>{% endfor %}</select>
+          </label>
+          <label>Course
+            <select name="course_id">{% for c in courses %}<option value="{{ c.course_id }}">{{ c.course_code }}</option>{% endfor %}</select>
+          </label>
+          <button type="submit">Enroll</button>
+        </form>
+        <p class="hint" style="margin-top:8px">Removing a graded enrollment fails on the grades foreign key, so grades cannot be orphaned or silently erased by an administrator.</p>
+      </section>
+    </div>
+
+    <section>
+      <h2>Enrollments</h2>
+      <table>
+        <tr><th>Course</th><th>Student</th><th>Name</th><th>Status</th><th></th></tr>
+        {% for e in enrollments %}
+        <tr>
+          <td>{{ e.course_code }}</td><td>{{ e.student_id }}</td><td>{{ e.full_name }}</td>
+          <td>
+            <form class="inline" method="post" action="{{ url_for('admin_enrollment_status') }}">
+              {{ m.csrf() }}<input type="hidden" name="student_id" value="{{ e.student_id }}"><input type="hidden" name="course_id" value="{{ e.course_id }}">
+              <select name="status">{% for s in ['active', 'dropped', 'completed'] %}<option {{ 'selected' if s == e.status }}>{{ s }}</option>{% endfor %}</select>
+              <button class="small secondary" type="submit">Set</button>
+            </form>
+          </td>
+          <td>
+            <form class="inline" method="post" action="{{ url_for('admin_remove_enrollment') }}">
+              {{ m.csrf() }}<input type="hidden" name="student_id" value="{{ e.student_id }}"><input type="hidden" name="course_id" value="{{ e.course_id }}">
+              <button class="small danger" type="submit">Remove</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+    </section>
+
+    <section>
+      <h2>User accounts</h2>
+      <p class="hint">Phone numbers are stored encrypted; administrators may decrypt them for account management.</p>
+      {{ m.data_table(users, ['user_id', 'db_username', 'full_name', 'email', 'phone', 'role']) }}
+    </section>
+
+    {{ m.search_panel(search, 'admin') }}
+    {{ m.attempts_panel(attempts) }}
+    {{ m.console_panel(us) }}
+  </div>
+  {{ m.activity_panel(us) }}
+</main>
+{% endblock %}

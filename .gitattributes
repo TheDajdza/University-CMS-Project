@@ -1,0 +1,9 @@
+# Shell scripts and server configuration run inside Linux containers: keep LF endings
+# even on Windows checkouts with core.autocrlf=true.
+*.sh        text eol=lf
+*.conf      text eol=lf
+*.sql       text eol=lf
+*.cron      text eol=lf
+Dockerfile  text eol=lf
+*.dump      binary
+*.gpg       binary

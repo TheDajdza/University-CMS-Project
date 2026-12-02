@@ -132,3 +132,13 @@ GRANT SELECT, UPDATE (reviewed) ON audit_log TO auditor_role;
 GRANT SELECT ON student_directory TO professor_role;
 
 GRANT USAGE, SELECT ON SEQUENCE audit_log_log_id_seq TO auditor_role;
+
+-- Column encryption: decryption is granted per purpose. Students, professors (through
+-- student_directory: function privileges are checked against the caller) and administrators can
+-- decrypt contact data in rows that RLS already lets them read. Only the auditor can
+-- decrypt audit snapshots. Nobody except the superuser can call crypto.read_key().
+REVOKE ALL ON SCHEMA crypto FROM PUBLIC;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA crypto FROM PUBLIC;
+GRANT USAGE ON SCHEMA crypto TO student_role, professor_role, admin_role, auditor_role;
+GRANT EXECUTE ON FUNCTION crypto.decrypt_pii(text) TO student_role, professor_role, admin_role;
+GRANT EXECUTE ON FUNCTION crypto.decrypt_audit(text) TO auditor_role;

@@ -1,0 +1,76 @@
+# Point-in-time recovery test - 2026-12-01 23:01:32 UTC
+
+== 1. Weekly base backup (encrypted) ==
+Encrypted base backup: backups/base/base_20261201T230134Z.tar.gz.gpg (5451956 bytes), first WAL 000000010000000000000003
+WAL archive backups/wal/7714473807498956839 pruned before 000000010000000000000003
+
+== 2. Legitimate change after the backup: prof1 sets student 7 in DBS101 to 15.00 ==
+ student_id | course_id | grade_value 
+------------+-----------+-------------
+          7 |       101 |       15.00
+(1 row)
+
+UPDATE 1
+== 3. Named restore point ==
+ pg_create_restore_point 
+-------------------------
+ 0/5001D88
+(1 row)
+
+== 4. Incident: compromised prof1 account zeroes every DBS101 grade ==
+ student_id | grade_value 
+------------+-------------
+          8 |        0.00
+          6 |        0.00
+          7 |        0.00
+(3 rows)
+
+UPDATE 3
+Live database after the incident:
+ student_id | grade_value 
+------------+-------------
+          6 |        0.00
+          7 |        0.00
+          8 |        0.00
+(3 rows)
+
+
+== 5. Close the current WAL segment and wait for it to be archived ==
+-rw-r--r-- 1 Oumaima 197121 22214 Dec  2 00:01 backups/wal/7714473807498956839/000000010000000000000005.gpg
+
+== 6. Recover a separate cluster from backups/base/base_20261201T230134Z.tar.gz.gpg + WAL archive to 'before_incident' ==
+  2026-12-01 23:01:56.868 UTC [29] LOG:  starting point-in-time recovery to "before_incident"
+  2026-12-01 23:01:57.199 UTC [29] LOG:  restored log file "000000010000000000000004" from archive
+  2026-12-01 23:01:57.596 UTC [29] LOG:  restored log file "000000010000000000000005" from archive
+  2026-12-01 23:01:57.637 UTC [1] LOG:  database system is ready to accept read-only connections
+  2026-12-01 23:01:57.638 UTC [29] LOG:  recovery stopping at restore point "before_incident", time 2026-12-01 23:01:44.042412+00
+  2026-12-01 23:01:57.959 UTC [29] LOG:  restored log file "000000010000000000000005" from archive
+  2026-12-01 23:01:58.137 UTC [29] LOG:  archive recovery complete
+  2026-12-01 23:01:58.233 UTC [1] LOG:  database system is ready to accept connections
+
+== 7. Verification ==
+== recovered cluster has finished recovery and is writable ==
+f
+PASS: recovered cluster has finished recovery and is writable
+
+== legitimate post-backup change was replayed from the WAL archive (student 7 = 15.00) ==
+15.00
+PASS: legitimate post-backup change was replayed from the WAL archive (student 7 = 15.00)
+
+== tampering is absent: no zero grades in DBS101 ==
+0
+PASS: tampering is absent: no zero grades in DBS101
+
+== other DBS101 grades are back to their pre-incident values ==
+6|17.25,8|18.25
+PASS: other DBS101 grades are back to their pre-incident values
+
+== recovered audit log contains the legitimate change but not the incident ==
+1|0
+PASS: recovered audit log contains the legitimate change but not the incident
+
+== row-level security is intact in the recovered cluster ==
+t
+PASS: row-level security is intact in the recovered cluster
+
+== Summary: 6 passed, 0 failed ==

@@ -1,0 +1,107 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endmacro %}
+
+{% macro data_table(rows, columns=None, empty="No rows visible to you.") %}
+  {% if rows %}
+    {% set cols = columns or rows[0].keys()|list %}
+    <table>
+      <tr>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr>
+      {% for r in rows %}
+        <tr>{% for c in cols %}<td>{{ r[c] if r[c] is not none else '' }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p class="hint">{{ empty }}</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro flashes() %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+{% endmacro %}
+
+{% macro errors_box(errors) %}
+  {% for e in errors %}<div class="flash error">Could not load a section: {{ e }}</div>{% endfor %}
+{% endmacro %}
+
+{% macro search_panel(search, role) %}
+<section>
+  <h2>Course search (parameterised query)</h2>
+  <p class="hint">Your text is sent to PostgreSQL as a separate parameter, never pasted into the SQL. Try an injection payload such as
+    <code>' OR '1'='1</code> - it is searched for literally and matches nothing.</p>
+  <form method="get" action="{{ url_for('dashboard') }}" class="row">
+    <label>Search code or title <input name="q" value="{{ search.q if search else '' }}" size="34"></label>
+    <button type="submit" class="secondary">Search</button>
+  </form>
+  {% if search %}
+    <pre>{{ search.sql }}
+-- parameters: ['%{{ search.q }}%', '%{{ search.q }}%']</pre>
+    {% if search.error %}<div class="flash error">{{ search.error }}</div>{% else %}{{ data_table(search.rows, empty="No course matches.") }}{% endif %}
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro attempts_panel(attempts) %}
+<section>
+  <h2>Try something you are not allowed to do</h2>
+  <p class="hint">Each button sends the SQL shown straight to PostgreSQL under your login. The web app does not block anything; the database does.</p>
+  {% for label, sql, why in attempts %}
+    <div class="attempt">
+      <div>
+        <strong>{{ label }}</strong><br>
+        <code>{{ sql }}</code><br>
+        <span class="hint">Expected: {{ why }}</span>
+      </div>
+      <form method="post" action="{{ url_for('attempt', idx=loop.index0) }}">
+        {{ csrf() }}<button class="danger small" type="submit">Try it</button>
+      </form>
+    </div>
+  {% endfor %}
+</section>
+{% endmacro %}
+
+{% macro console_panel(us) %}
+<section id="console">
+  <h2>SQL console - runs as {{ us.username }}</h2>
+  <p class="hint">Demo only: any statement you type runs with your own database privileges, so grants and row-level security still apply.
+    A real application would never expose this.</p>
+  <form method="post" action="{{ url_for('console') }}">
+    {{ csrf() }}
+    <textarea name="sql" spellcheck="false" placeholder="SELECT * FROM grades;">{{ us.console.sql if us.console else '' }}</textarea>
+    <div class="row" style="margin-top:6px"><button type="submit">Run as {{ us.username }}</button></div>
+  </form>
+  {% if us.console %}
+    {% if us.console.error %}
+      <div class="flash error" style="margin-top:10px">Denied by PostgreSQL: {{ us.console.error }}</div>
+    {% else %}
+      <p class="hint" style="margin-top:10px">Result: <strong>{{ us.console.status }}</strong></p>
+      {% if us.console.columns %}{{ data_table(us.console.rows, us.console.columns, "0 rows - nothing visible to you.") }}{% endif %}
+    {% endif %}
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro activity_panel(us) %}
+<aside>
+  <div>
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Database activity</h2>
+      <form method="post" action="{{ url_for('clear_activity') }}">{{ csrf() }}<button class="small secondary" type="submit">Clear</button></form>
+    </div>
+    <p class="hint">Every statement this session sent, with PostgreSQL's answer.</p>
+    {% for a in us.activity %}
+      <div class="activity-item {{ 'ok' if a.ok else 'denied' }}">
+        <div class="meta">{{ a.time }} · {{ a.label }}</div>
+        <div class="outcome">{{ a.outcome }}</div>
+        <pre>{{ a.sql }}{% if a.params %}
+-- parameters: {{ a.params }}{% endif %}</pre>
+        {% if a.rows %}
+          <details><summary>Rows returned</summary>{{ data_table(a.rows) }}</details>
+        {% endif %}
+      </div>
+    {% else %}
+      <p class="hint">Nothing yet. Use the forms or the "Try it" buttons.</p>
+    {% endfor %}
+  </div>
+</aside>
+{% endmacro %}

@@ -1,0 +1,24 @@
+# University CMS backup schedule (crontab for the database host, times in UTC).
+# Install with:  crontab scripts/backup_schedule.cron   (after adjusting CMS_DIR)
+# WAL archiving is continuous and needs no cron entry: PostgreSQL calls
+# docker/archive_wal.sh for every completed segment, and archive_timeout=300 forces a
+# segment switch at least every 5 minutes (RPO <= 5 minutes).
+SHELL=/bin/bash
+CMS_DIR=/srv/University-CMS-Project
+BACKUP_RETENTION_DAYS=14
+BASE_BACKUP_KEEP=4
+
+# Nightly encrypted logical dump at 02:00, kept 14 days.
+0 2 * * *  cd "$CMS_DIR" && bash scripts/backup.sh       >> backups/backup.log 2>&1
+
+# Weekly encrypted base backup on Sunday at 03:00, newest 4 kept; prunes older WAL.
+0 3 * * 0  cd "$CMS_DIR" && bash scripts/base_backup.sh  >> backups/backup.log 2>&1
+
+# Weekly restore verification on Sunday at 05:00: restores the newest dump into
+# university_cms_restore and compares it with the live database (non-destructive).
+0 5 * * 0  cd "$CMS_DIR" && bash scripts/test_restore.sh >> backups/restore_check.log 2>&1
+
+# Off-site copy of the encrypted files at 06:00 (example: rclone to an object store with
+# versioning and object lock). The files are already encrypted, so the remote never sees
+# plaintext or keys.
+0 6 * * *  cd "$CMS_DIR" && rclone copy backups/ offsite:university-cms-backups/ --exclude '*.tmp' >> backups/backup.log 2>&1

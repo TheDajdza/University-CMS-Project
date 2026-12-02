@@ -1,0 +1,107 @@
+# Backup and recovery drill - 2026-12-01 23:00:41 UTC --destructive
+
+== 1. Fingerprint of the source database ==
+       ?column?       |                                                         count                                                         
+----------------------+-----------------------------------------------------------------------------------------------------------------------
+ database_connect_acl | admin_role=c/postgres,auditor_role=c/postgres,postgres=CTc/postgres,professor_role=c/postgres,student_role=c/postgres
+ md5.audit_log        | f56a63598aeb0fefb36ccbad20817e88
+ md5.courses          | 7e0b83e53ee0088e0b5fbe500dbe26ed
+ md5.decrypted_phones | 3adb266ced1a70baa7bea125805d4046
+ md5.enrollments      | a6d561bb162ab5d87e25eb66ef636d5b
+ md5.grades           | b80d1566336bedaa08b1e933687af529
+ md5.users            | 0045d77626467684b12db590d3502bf2
+ policies             | 18 cde6bf445562511951bea138bfaac42b
+ rls.enabled_forced   | audit_log:true/true,courses:true/true,enrollments:true/true,grades:true/true,users:true/true
+ rows.audit_log       | 55
+ rows.courses         | 5
+ rows.enrollments     | 13
+ rows.grades          | 10
+ rows.users           | 16
+ table_grants         | 9c6ed2d1b93d6fff93d5bd0a718d383b
+ triggers             | courses_audit_trg,enrollments_audit_trg,grades_audit_trg,users_audit_trg,users_phone_encrypt_trg
+(16 rows)
+
+== 2. Encrypted logical backup ==
+Encrypted backup: backups/logical/university_cms_20261201T230044Z.dump.gpg (49807 bytes)
+
+== 3. Simulated disaster: DROP DATABASE university_cms ==
+DROP DATABASE
+== database is really gone ==
+psql: error: connection to server at "localhost" (::1), port 5432 failed: FATAL:  database "university_cms" does not exist
+PASS: database is really gone (denied as expected)
+
+
+== 4. Restore from backups/logical/university_cms_20261201T230044Z.dump.gpg ==
+university_cms_20261201T230044Z.dump.gpg: OK
+DROP DATABASE
+NOTICE:  database "university_cms" does not exist, skipping
+CREATE DATABASE
+REVOKE
+GRANT
+Restored backups/logical/university_cms_20261201T230044Z.dump.gpg into university_cms
+ table_name  | count 
+-------------+-------
+ users       |    16
+ courses     |     5
+ enrollments |    13
+ grades      |    10
+ audit_log   |    55
+(5 rows)
+
+Restore took 7 s
+
+== 5. Fingerprint of the restored database ==
+       ?column?       |                                                         count                                                         
+----------------------+-----------------------------------------------------------------------------------------------------------------------
+ database_connect_acl | admin_role=c/postgres,auditor_role=c/postgres,postgres=CTc/postgres,professor_role=c/postgres,student_role=c/postgres
+ md5.audit_log        | f56a63598aeb0fefb36ccbad20817e88
+ md5.courses          | 7e0b83e53ee0088e0b5fbe500dbe26ed
+ md5.decrypted_phones | 3adb266ced1a70baa7bea125805d4046
+ md5.enrollments      | a6d561bb162ab5d87e25eb66ef636d5b
+ md5.grades           | b80d1566336bedaa08b1e933687af529
+ md5.users            | 0045d77626467684b12db590d3502bf2
+ policies             | 18 cde6bf445562511951bea138bfaac42b
+ rls.enabled_forced   | audit_log:true/true,courses:true/true,enrollments:true/true,grades:true/true,users:true/true
+ rows.audit_log       | 55
+ rows.courses         | 5
+ rows.enrollments     | 13
+ rows.grades          | 10
+ rows.users           | 16
+ table_grants         | 9c6ed2d1b93d6fff93d5bd0a718d383b
+ triggers             | courses_audit_trg,enrollments_audit_trg,grades_audit_trg,users_audit_trg,users_phone_encrypt_trg
+(16 rows)
+
+== restored fingerprint is identical to the source (data, policies, grants, triggers) ==
+identical
+PASS: restored fingerprint is identical to the source (data, policies, grants, triggers)
+
+== student1 can log in over TLS to the restored database ==
+ course_id | grade_value 
+-----------+-------------
+       103 |       17.00
+       105 |       19.00
+       101 |       16.50
+(3 rows)
+PASS: student1 can log in over TLS to the restored database
+
+== RLS still isolates students after restore ==
+ student_id | course_id | grade_value | graded_by | graded_by_role | graded_at 
+------------+-----------+-------------+-----------+----------------+-----------
+(0 rows)
+PASS: RLS still isolates students after restore
+
+== admin1 still has no grade access after restore ==
+ERROR:  permission denied for table grades
+PASS: admin1 still has no grade access after restore (denied as expected)
+
+== encrypted columns still decrypt after restore (keys are outside the dump) ==
+ decrypt_pii  
+--------------
+ +352 600 111
+(1 row)
+PASS: encrypted columns still decrypt after restore (keys are outside the dump)
+
+== 6. Full access-control suite against the recovered database ==
+PASS: access-control suite passes after recovery (== Summary: 25 passed, 0 failed ==)
+
+== Summary: 7 passed, 0 failed ==

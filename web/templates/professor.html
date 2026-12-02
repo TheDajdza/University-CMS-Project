@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Professor{% endblock %}
+{% block body %}
+<main>
+  <div>
+    {{ m.flashes() }}{{ m.errors_box(errors) }}
+    <section>
+      <h1>My courses</h1>
+      <p class="hint">Row-level security shows only the courses assigned to you, the students enrolled in them and their grades.
+        Contact details come from <code>student_directory</code>, which decrypts phone numbers for your students only.</p>
+      {{ m.data_table(courses, ['course_id', 'course_code', 'title'], "No courses are assigned to you.") }}
+    </section>
+
+    <section>
+      <h2>Roster and grades</h2>
+      {% if roster %}
+      <table>
+        <tr><th>Course</th><th>Student</th><th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Grade</th><th>Set grade (0-20)</th></tr>
+        {% for r in roster %}
+        <tr>
+          <td>{{ r.course_code }}</td><td>{{ r.student_id }}</td><td>{{ r.full_name }}</td><td>{{ r.email }}</td><td>{{ r.phone or '' }}</td>
+          <td>{{ r.status }}</td>
+          <td class="num">{{ r.grade_value if r.grade_value is not none else '—' }}</td>
+          <td>
+            <form class="inline" method="post" action="{{ url_for('professor_grade') }}">
+              {{ m.csrf() }}
+              <input type="hidden" name="student_id" value="{{ r.student_id }}">
+              <input type="hidden" name="course_id" value="{{ r.course_id }}">
+              <input name="grade_value" size="5" value="{{ r.grade_value if r.grade_value is not none else '' }}" required>
+              <button class="small" type="submit">Save</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+      <p class="hint">Try a grade of 25: the CHECK constraint (0-20) rejects it.</p>
+      {% else %}<p class="hint">No enrollments in your courses.</p>{% endif %}
+    </section>
+
+    <section>
+      <h2>Grade any student and course</h2>
+      <p class="hint">Use this to try a course you do not teach (for example student 13 in course 103, taught by prof2).
+        The UPDATE matches 0 rows and the INSERT is rejected by the grade policy.</p>
+      <form method="post" action="{{ url_for('professor_grade') }}" class="row">
+        {{ m.csrf() }}
+        <label>Student ID <input name="student_id" size="5" value="13" required></label>
+        <label>Course ID <input name="course_id" size="5" value="103" required></label>
+        <label>Grade <input name="grade_value" size="5" value="20" required></label>
+        <button type="submit" class="secondary">Save grade</button>
+      </form>
+    </section>
+
+    {{ m.search_panel(search, 'professor') }}
+    {{ m.attempts_panel(attempts) }}
+    {{ m.console_panel(us) }}
+  </div>
+  {{ m.activity_panel(us) }}
+</main>
+{% endblock %}

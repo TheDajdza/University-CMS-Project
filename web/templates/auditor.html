@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Auditor{% endblock %}
+{% block body %}
+<main>
+  <div>
+    {{ m.flashes() }}{{ m.errors_box(errors) }}
+    <section>
+      <h1>Audit log</h1>
+      <p class="hint">Entries are written by database triggers for every change to users, courses, enrollments and grades, and record the
+        authenticated login. Snapshots are stored encrypted with the audit key; only the auditor role may decrypt them.
+        The auditor can change nothing except the <code>reviewed</code> flag.</p>
+      {% if counts %}<p><strong>{{ counts.unreviewed }}</strong> unreviewed of <strong>{{ counts.total }}</strong> entries ·
+        {% if show == 'unreviewed' %}<a href="{{ url_for('dashboard', show='all') }}">show all</a>{% else %}<a href="{{ url_for('dashboard') }}">show unreviewed only</a>{% endif %}</p>{% endif %}
+      {% if entries %}
+      <table>
+        <tr><th>#</th><th>Time (UTC)</th><th>Login</th><th>Action</th><th>Table</th><th>Snapshot</th><th>Reviewed</th></tr>
+        {% for e in entries %}
+        <tr>
+          <td>{{ e.log_id }}</td>
+          <td>{{ e.event_time.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+          <td><strong>{{ e.db_username }}</strong></td>
+          <td>{{ e.action }}</td>
+          <td>{{ e.table_name }}</td>
+          <td>
+            <details><summary>decrypted</summary><pre>{{ e.snapshot }}</pre>
+              <div class="cipher">stored: {{ e.stored }}…</div></details>
+          </td>
+          <td>
+            <form class="inline" method="post" action="{{ url_for('auditor_review') }}">
+              {{ m.csrf() }}<input type="hidden" name="log_id" value="{{ e.log_id }}">
+              <input type="hidden" name="reviewed" value="{{ 'false' if e.reviewed else 'true' }}">
+              <input type="hidden" name="next" value="{{ request.full_path }}">
+              <button class="small {{ 'secondary' if e.reviewed else '' }}" type="submit">{{ 'Undo' if e.reviewed else 'Mark reviewed' }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="hint">No entries to show.</p>{% endif %}
+    </section>
+
+    {{ m.attempts_panel(attempts) }}
+    {{ m.console_panel(us) }}
+  </div>
+  {{ m.activity_panel(us) }}
+</main>
+{% endblock %}

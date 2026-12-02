@@ -1,0 +1,95 @@
+# Web interface smoke test - 2026-12-01 23:00:10 UTC
+
+== login page is served ==
+found: Demonstration accounts
+PASS: login page is served
+
+== POST without CSRF token is rejected (HTTP 400) ==
+400
+PASS: POST without CSRF token is rejected (HTTP 400)
+
+== security headers are set ==
+Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'
+PASS: security headers are set
+
+== wrong password: PostgreSQL rejects the login ==
+found: password authentication failed for user
+PASS: wrong password: PostgreSQL rejects the login
+
+== student1 signs in over TLS 1.3 ==
+found: TLSv1\.3
+PASS: student1 signs in over TLS 1.3
+
+== student1 sees only own grades (3 rows, Sophie) ==
+found: Welcome, Sophie Student
+PASS: student1 sees only own grades (3 rows, Sophie)
+
+== student1 enrolls in NET202 ==
+found: Enroll in course: 1 row
+PASS: student1 enrolls in NET202
+
+== student1 drops ungraded NET202 ==
+found: Drop course: 1 row
+PASS: student1 drops ungraded NET202
+
+== student1 cannot drop graded DBS101 (RLS: 0 rows) ==
+found: Drop course: 0 rows affected
+PASS: student1 cannot drop graded DBS101 (RLS: 0 rows)
+
+== student1 cannot give itself 20/20 ==
+found: permission denied for table grades
+PASS: student1 cannot give itself 20/20
+
+== injection payload in search matches nothing ==
+found: No course matches
+PASS: injection payload in search matches nothing
+
+== SQL console runs as student1 (1 distinct student visible) ==
+found: <td>1</td>
+PASS: SQL console runs as student1 (1 distinct student visible)
+
+== prof1 sees DBS101 and NET202 only ==
+found: NET202
+PASS: prof1 sees DBS101 and NET202 only
+
+== prof1 updates a grade in DBS101 ==
+found: grade updated
+PASS: prof1 updates a grade in DBS101
+
+== grade 25 rejected by CHECK constraint ==
+found: violates check constraint
+PASS: grade 25 rejected by CHECK constraint
+
+== prof1 cannot grade in prof2 course (RLS) ==
+found: row-level security policy for table
+PASS: prof1 cannot grade in prof2 course (RLS)
+
+== admin1 cannot read grades ==
+found: permission denied for table grades
+PASS: admin1 cannot read grades
+
+== admin1 enrolls a student ==
+found: Enroll student: 1 row
+PASS: admin1 enrolls a student
+
+== admin1 removes an ungraded enrollment ==
+found: Remove enrollment: 1 row
+PASS: admin1 removes an ungraded enrollment
+
+== admin1 cannot use auditor pages (HTTP 403 or 405) ==
+403
+PASS: admin1 cannot use auditor pages (HTTP 403 or 405)
+
+== auditor1 sees grade changes attributed to prof1 ==
+found: <strong>prof1</strong>
+PASS: auditor1 sees grade changes attributed to prof1
+
+== auditor1 sees decrypted snapshots ==
+found: &#34;grade_value&#34;|"grade_value"
+PASS: auditor1 sees decrypted snapshots
+
+== auditor1 cannot decrypt personal data ==
+found: Denied by PostgreSQL
+PASS: auditor1 cannot decrypt personal data
+
+== Summary: 23 passed, 0 failed ==
