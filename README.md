@@ -9,6 +9,13 @@ University of Luxembourg · Database Security
 | Ganna Ghalwash | 0256396129 |
 | Oumaima Miah | 0256392808 |
 
+## Deliverables Quick Access
+
+- [Presentation](additional/University_CMS_DBSEC_Project_Presentation.pdf)
+- [Part 1 design](additional/Database_Project_Part_1.pdf)
+- [Demo recording](evidence/recordings/demo.mp4)
+- Diagrams: see the [diagrams folder](diagrams/)
+
 ## Part 1
 
 ### 1 Scenario & DBMS Selection
@@ -17,7 +24,7 @@ University of Luxembourg · Database Security
 
 **Choice of DBMS.** We selected PostgreSQL 16, a free, open-source relational DBMS. Keys and constraints preserve the relationships between students, courses, enrollments, and grades. PostgreSQL roles, column privileges, and row-level security let us define which actions each actor can perform on specific rows.
 
-**Diagram of users, objects and actions.** The original Part 1 design is in [additional/Database_Project.pdf](additional/Database_Project.pdf). The access diagram shows each role's permitted tables, the sensitivity of data and actions, and threats at the connection, superuser, and storage boundaries. The entity relationship diagram shows how the records are linked in the implemented schema. [Figure 1. Database access](diagrams/database_access_diagram.svg) · [Figure 2. Entity relationships](diagrams/entity_relationship_diagram.svg)
+**Diagram of users, objects and actions.** The original Part 1 design is in [additional/Database_Project_Part_1.pdf](additional/Database_Project_Part_1.pdf). The access diagram shows each role's permitted tables, the sensitivity of data and actions, and threats at the connection, superuser, and storage boundaries. The entity relationship diagram shows how the records are linked in the implemented schema. [Figure 1. Database access](diagrams/database_access_diagram.svg) · [Figure 2. Entity relationships](diagrams/entity_relationship_diagram.svg)
 
 ## Part 2
 
@@ -153,7 +160,7 @@ bash scripts/test_fuzz.sh                 # about 2 minutes
 
 On Windows, use Git Bash (in PowerShell, `bash` may open WSL): `& "C:\Program Files\Git\bin\bash.exe" scripts/test_fuzz.sh`. The exit code is 1 while a rule fails.
 
-[Access-control log](evidence/logs/access_control_tests.txt) · [Security log](evidence/logs/security_tests.txt) · [Restore drill](evidence/logs/restore_drill.txt) · [Disaster-recovery drill](evidence/logs/disaster_recovery_drill.txt) · [PITR log](evidence/logs/pitr_test.txt) · [Web smoke test](evidence/logs/web_smoke_test.txt) · [Fuzzing log](evidence/logs/fuzz_tests.txt)
+[Access-control log](evidence/logs/access_control_tests.txt) · [Security log](evidence/logs/security_tests.txt) · [Restore drill](evidence/logs/restore_drill.txt) · [Disaster-recovery drill](evidence/logs/disaster_recovery_drill.txt) · [PITR log](evidence/logs/pitr_test.txt) · [Fuzzing log](evidence/logs/fuzz_tests.txt)
 
 ### 8 Backup & Recovery
 
