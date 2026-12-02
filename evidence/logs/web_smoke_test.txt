@@ -1,4 +1,4 @@
-# Web interface smoke test - 2026-12-02 09:30:09 UTC
+# Web interface smoke test - 2026-12-02 12:19:28 UTC
 
 == login page is served ==
 found: Demonstration accounts
@@ -60,6 +60,10 @@ PASS: prof1 updates a grade in DBS101
 found: violates check constraint
 PASS: grade 25 rejected by CHECK constraint
 
+== prof1 cannot backdate a grade ==
+found: permission denied for table grades
+PASS: prof1 cannot backdate a grade
+
 == prof1 cannot grade in prof2 course (RLS) ==
 found: row-level security policy for table
 PASS: prof1 cannot grade in prof2 course (RLS)
@@ -95,6 +99,10 @@ PASS: admin1 marks student2 as graduated
 == a professor cannot be marked as graduated (CHECK constraint) ==
 found: users_account_status_check
 PASS: a professor cannot be marked as graduated (CHECK constraint)
+
+== admin1 cannot truncate enrollments ==
+found: permission denied for table enrollments
+PASS: admin1 cannot truncate enrollments
 
 == student1 sees NET202 as cancelled ==
 found: class="pill off">cancelled
@@ -148,4 +156,4 @@ PASS: auditor1 sees decrypted snapshots
 found: Denied by PostgreSQL
 PASS: auditor1 cannot decrypt personal data
 
-== Summary: 37 passed, 0 failed ==
+== Summary: 39 passed, 0 failed ==

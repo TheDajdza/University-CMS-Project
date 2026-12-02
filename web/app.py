@@ -417,8 +417,8 @@ def professor_grade():
         flash("The grade must be a number.", "error")
         return back()
     label = f"Grade student {student_id} in course {course_id}: {value}"
-    update_sql = """UPDATE grades SET grade_value = %s, graded_by = current_app_user_id(), graded_at = now()
-                    WHERE student_id = %s AND course_id = %s RETURNING grade_value"""
+    # Professors may update only grade_value; a trigger refreshes graded_at.
+    update_sql = "UPDATE grades SET grade_value = %s WHERE student_id = %s AND course_id = %s RETURNING grade_value"
     try:
         _, count = query(update_sql, (value, student_id, course_id))
     except psycopg.Error as e:
@@ -526,6 +526,8 @@ ATTEMPTS = {
         ("Insert a grade in ALG301", "INSERT INTO grades (student_id, course_id, grade_value, graded_by) VALUES (13, 103, 20, current_app_user_id())",
          "The INSERT policy rejects courses you do not teach."),
         ("Delete all DBS101 grades", "DELETE FROM grades WHERE course_id = 101", "Professors have no DELETE privilege."),
+        ("Backdate a grade", "UPDATE grades SET graded_at = '2020-01-01' WHERE course_id = 101",
+         "Professors may update only the grade value."),
         ("Read every user's profile", "SELECT user_id, db_username, role FROM users",
          "RLS shows only students enrolled in your courses."),
         ("Read the audit log", "SELECT * FROM audit_log LIMIT 5", "Only the auditor may read it."),
@@ -539,6 +541,7 @@ ATTEMPTS = {
          "Only the table owner can change RLS."),
         ("Mark a professor as graduated", "UPDATE users SET account_status = 'graduated' WHERE db_username = 'prof1'",
          "A CHECK constraint allows graduation for students only."),
+        ("Empty the enrollments table", "TRUNCATE enrollments", "Administrators have no TRUNCATE privilege."),
     ],
     "auditor": [
         ("Read grades", "SELECT * FROM grades", "Auditors have no access to business tables."),

@@ -20,7 +20,7 @@ DONE:
 - pgcrypto column encryption of users.phone and audit_log snapshots (two keys, Docker secrets)
 - Encrypted logical dumps, base backups and WAL archive (GnuPG AES-256)
 - Backup schedule, retention, RPO/RTO and recovery procedures (evidence/encryption_and_backup.md)
-- Full security test suite, restore drill, disaster-recovery drill, PITR test and web smoke test: 120/120 passing
+- Full security test suite, restore drill, disaster-recovery drill, PITR test and web smoke test: 142/142 passing
   (logs in evidence/logs/, recorded 2 December 2026 on a fresh container)
 - Local demo web interface (web/, http://localhost:8080) using per-user database logins
 
@@ -154,7 +154,7 @@ Completed on 1 December 2026 (all verified on a freshly initialised container):
 - [DONE] Encrypted backups: scripts/backup.sh (nightly pg_dump), scripts/base_backup.sh (weekly
   pg_basebackup) and continuous WAL archiving (docker/archive_wal.sh), all GnuPG AES-256.
 - [DONE] Schedule and retention: scripts/backup_schedule.cron; RPO 5 min, RTO < 1 h.
-- [DONE] scripts/test_security.sh: 54 checks (TLS, auth, privilege bypass, SQL injection,
+- [DONE] scripts/test_security.sh: 55 checks (TLS, auth, privilege bypass, SQL injection,
   encryption, key isolation, encrypted backups/WAL).
 - [DONE] scripts/test_restore.sh (non-destructive and --destructive disaster drill with
   fingerprint comparison) and scripts/test_pitr.sh (point-in-time recovery before an incident).

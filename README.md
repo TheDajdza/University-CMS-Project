@@ -42,7 +42,7 @@ We reworked the design to include the sensitivity of the stored data and of the 
 | Confidential | Enrollment records and professor assignments, including scoped reads and ordinary enrollment changes |
 | Restricted | Grades, user profiles, login mappings, and audit snapshots, including grade changes, course cancellation, teaching reassignments, access deactivation, and audit review |
 
-We used the design and the default configuration review to identify threats. The assessment covers cross-student grade access, cross-course grade changes, administrator misuse, SQL injection in an application, network interception, stolen backups, weak credentials, privileged insiders, and audit disclosure or misattribution. In the Docker baseline, a grade change made by `prof1` was recorded under `postgres`, and the audit entry retained the grade value. The audit trigger now records the real login and encrypts the entry. [Full data and action classification and threat assessment](evidence/design_and_threats.md) · [Docker audit evidence](evidence/logs/docker_baseline.txt)
+We used the design and the default configuration review to identify threats. The assessment covers cross-student grade access, cross-course grade changes, administrator misuse, SQL injection in an application, network interception, stolen backups, weak credentials, privileged insiders, and audit disclosure or misattribution. The Docker suite verifies that the audit log attributes a grade change by `prof1` to that login. Auditors can read grade values in stored row snapshots, which are encrypted with a key only the auditor role can use. [Full data and action classification and threat assessment](evidence/design_and_threats.md) · [Access-control test output](evidence/logs/access_control_tests.txt)
 
 ### 4 Access Control
 
@@ -52,11 +52,11 @@ We use PostgreSQL group roles and grants for role-based access control. Student 
 |---|---|
 | Active student · `student_role` | Read the catalogue, including cancelled courses, and their own profile, enrollments, and grades. Update their own name and contact details, enroll themselves in open courses, and drop their own ungraded enrollment. |
 | Graduated student · `student_role` | Student access to the catalogue, profile, enrollments, and grades is blocked. |
-| Professor · `professor_role` | Read assigned courses, their enrollments, and the corresponding student profiles. Read, insert, and update grades for enrolled students in assigned courses. |
+| Professor · `professor_role` | Read assigned courses, their enrollments, and the corresponding student profiles. Read grades and enter new grades for enrolled students in assigned courses. Update only the grade value on rows they graded in those courses. PostgreSQL refreshes the timestamp. |
 | Administrator · `admin_role` | Manage users, courses, professor assignments, and enrollments. Cancel courses and deactivate student access at graduation. Delete users, courses, and enrollments where foreign keys permit. Grade-table access is denied. |
 | Auditor · `auditor_role` | Read audit events and update the `reviewed` flag. |
 
-The `student_directory` view exposes selected fields for students in a professor's assigned courses. Professors also have a base-table grant that exposes full user rows within that scope. Administrators have broad privileges on the three tables they manage. These differences from the original design are documented in the threat assessment. [Roles](sql/002_roles.sql) · [Grants and policies](sql/004_rls.sql) · [Access-control report](evidence/access_control_report.tex)
+The `student_directory` view exposes selected fields for students in a professor's assigned courses. Professors also have a base-table grant that exposes full user rows within that scope. Administrators have only `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on users, courses, and enrollments. [Roles](sql/002_roles.sql) · [Grants and policies](sql/004_rls.sql) · [Access-control report](evidence/access_control_report.tex)
 
 #### Course cancellation and graduation
 
@@ -127,16 +127,16 @@ We identified grades, personal information, audit snapshots, and backups as data
 
 **Testing.** Run the suite against a seeded demo database. It covers student, professor, administrator, and auditor access, including rejected enrollments in cancelled courses and blocked student access after graduation. The lifecycle tests also verify that professors retain access to the academic records and roll back the test changes.
 
-Six suites run against a real container. Every application login connects over TLS with a SCRAM password, and every check states its exact expected result. The recorded run on a freshly initialised database passed **135 of 135 checks**.
+Six suites run against a real container. Every application login connects over TLS with a SCRAM password, and every check states its exact expected result. The recorded run on a freshly initialised database passed **142 of 142 checks**.
 
 | Suite | Checks | Covers |
 |---|---|---|
-| `test_access_control.sh` | 26 | RBAC and RLS for every actor, plus the course-cancellation and graduation lifecycle (`test_lifecycle.sql`) |
-| `test_security.sh` | 54 | TLS and plaintext rejection, authentication failures, privilege escalation and policy bypass, SQL injection, column encryption and key isolation, encrypted backups and WAL |
+| `test_access_control.sh` | 30 | RBAC and RLS for every actor, plus the course-cancellation and graduation lifecycle (`test_lifecycle.sql`) |
+| `test_security.sh` | 55 | TLS and plaintext rejection, authentication failures, privilege escalation and policy bypass, SQL injection, column encryption and key isolation, encrypted backups and WAL |
 | `test_restore.sh` | 5 | Restores the newest encrypted dump into `university_cms_restore` and compares a fingerprint of the data, policies, grants and triggers |
 | `test_restore.sh --destructive` | 7 | Drops the live demo database, recovers it, compares the fingerprint and reruns the access suite |
 | `test_pitr.sh` | 6 | Point-in-time recovery to just before a simulated grade-tampering incident |
-| `test_web.sh` | 37 | Demo web interface: real logins per role, allowed and denied actions through the forms, cancelling and reopening a course, graduating and reactivating a student, injection in the search box, CSRF and security headers |
+| `test_web.sh` | 39 | Demo web interface: real logins per role, allowed and denied actions through the forms, cancelling and reopening a course, graduating and reactivating a student, injection in the search box, CSRF and security headers |
 
 ```bash
 bash scripts/test_access_control.sh

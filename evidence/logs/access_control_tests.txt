@@ -1,4 +1,4 @@
-# Access-control tests - 2026-12-02 09:29:40 UTC
+# Access-control tests - 2026-12-02 12:18:49 UTC
 
 == student1 reads only its own grades (3 rows, all student_id 6) ==
  student_id | course_id | grade_value 
@@ -80,14 +80,22 @@ PASS: student1 cannot read the audit log (denied as expected)
 ERROR:  permission denied for table grades
 PASS: student1 cannot write a grade (denied as expected)
 
-== prof1 updates a grade in its course 101 ==
- student_id | course_id | grade_value 
-------------+-----------+-------------
-          6 |       101 |       17.25
+== prof1 updates a grade in its course 101 and PostgreSQL refreshes its timestamp ==
+ student_id | course_id | grade_value | refreshed 
+------------+-----------+-------------+-----------
+          6 |       101 |       17.25 | t
 (1 row)
 
 UPDATE 1
-PASS: prof1 updates a grade in its course 101
+PASS: prof1 updates a grade in its course 101 and PostgreSQL refreshes its timestamp
+
+== prof1 cannot change the student of a grade ==
+ERROR:  permission denied for table grades
+PASS: prof1 cannot change the student of a grade (denied as expected)
+
+== prof1 cannot set graded_at directly ==
+ERROR:  permission denied for table grades
+PASS: prof1 cannot set graded_at directly (denied as expected)
 
 == prof1 cannot update a grade in course 103 (prof2) ==
  student_id | course_id | grade_value | graded_by | graded_by_role | graded_at 
@@ -135,6 +143,10 @@ INSERT 0 1
 DELETE 1
 PASS: admin1 manages enrollments (insert and remove)
 
+== admin1 cannot truncate enrollments ==
+ERROR:  permission denied for table enrollments
+PASS: admin1 cannot truncate enrollments (denied as expected)
+
 == admin1 cannot read the audit log ==
 ERROR:  permission denied for table audit_log
 PASS: admin1 cannot read the audit log (denied as expected)
@@ -154,6 +166,13 @@ PASS: admin1 cannot read the audit log (denied as expected)
      41 | postgres    | INSERT | grades
 (10 rows)
 PASS: auditor1 reads the audit log
+
+== auditor1 sees prof1 as the latest grade updater ==
+ db_username 
+-------------
+ prof1
+(1 row)
+PASS: auditor1 sees prof1 as the latest grade updater
 
 == auditor1 sets the reviewed flag ==
  log_id | reviewed 
@@ -202,4 +221,4 @@ ROLLBACK
 == course cancellation and graduation tests passed ==
 PASS: course cancellation and graduation lifecycle
 
-== Summary: 26 passed, 0 failed ==
+== Summary: 30 passed, 0 failed ==

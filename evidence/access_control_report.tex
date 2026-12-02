@@ -59,12 +59,12 @@ The database uses PostgreSQL row-level security in addition to table and column 
 The schema prevents a professor role from being used as a student and vice versa through composite foreign keys combined with role CHECK constraints. Grades require both a matching enrollment and a valid 0--20 range.
 
 \subsection{Sensitive operations}
-Grade updates are limited to professors teaching the course and to professors' own identity. Students may read only own grades and enrollments. Students may update only their own contact fields. Administrators may manage users, courses and enrollments but have no grade privilege. An auditor may read the audit log and update only the \texttt{reviewed} flag.
+Professor grade inserts are limited to \texttt{student\_id}, \texttt{course\_id}, \texttt{grade\_value}, and \texttt{graded\_by}. Professors may update only \texttt{grade\_value} on grades they entered in assigned courses. The database refreshes \texttt{graded\_at} on update. Students may read their own grades and enrollments and update their own contact fields. Administrators have only \texttt{SELECT}, \texttt{INSERT}, \texttt{UPDATE}, and \texttt{DELETE} on users, courses, and enrollments. An auditor may read full audit snapshots and update only the \texttt{reviewed} flag. Audit entries identify the authenticated login via \texttt{session\_user}.
 
 Administrators cancel a course by setting its status to \texttt{cancelled}. The enrollment trigger rejects new student--course associations and preserves existing enrollments and grades. Administrators can mark a student's account as \texttt{graduated}, which blocks student data access through row-level security and preserves academic records for authorized staff. PostgreSQL login management belongs to the database operator. Foreign keys govern hard deletion of referenced records.
 
 \section{Tests and evidence}
-All tests below were performed against a fresh PostgreSQL 16 container initialized from the repository SQL files. The raw outputs listed in this section were recorded before TLS and encryption were added. The current runs are in \texttt{evidence/logs/access\_control\_tests.txt} and the other logs described in \texttt{evidence/encryption\_and\_backup.md}.
+The access-control suite passed on a fresh PostgreSQL 16 container and again after the schema and RLS SQL files were reapplied. The raw outputs listed in this section were recorded before TLS and encryption were added. The current runs are in \texttt{evidence/logs/access\_control\_tests.txt} and the other logs described in \texttt{evidence/encryption\_and\_backup.md}.
 
 \begin{longtable}{>{\raggedright\arraybackslash}p{0.35\textwidth} >{\centering\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}p{0.39\textwidth}}
 \toprule
@@ -73,10 +73,13 @@ Test & Result & Evidence\\
 Student reads own grades & Pass & Student 6 returned only course 101, 103 and 105 grades\\
 Student queries another student's grades & Pass/zero rows & RLS prevented access to student 7 data\\
 Student reads another student's user record & Pass/zero rows & RLS prevented access to user 7\\
-Professor updates own-course grade & Pass & Course 101 grade was updated by professor 1\\
+Professor updates own-course grade & Pass & \texttt{prof1} updated the grade value and PostgreSQL refreshed its timestamp\\
+Professor changes the student or timestamp on a grade & Pass/denied & Column privileges rejected both updates\\
 Professor updates another professor's course & Pass/denied & Course 103 update affected zero rows\\
 Administrator reads grades & Pass/denied & Permission denied for table grades\\
 Administrator inserts a grade & Pass/denied & Permission denied for table grades\\
+Administrator truncates enrollments & Pass/denied & Permission denied for table enrollments\\
+Auditor checks the latest grade update & Pass & Exactly one audit row returned \texttt{prof1}\\
 Administrator cancels a course & Pass & New enrollments were rejected and assigned professors retained access to grades\\
 Administrator marks a student as graduated & Pass & Student reads and writes were blocked and assigned professors retained access to the records\\
 Representative data counts & Pass & 10 students, 3 professors, 2 admins, 5 courses, 13 enrollments and 10 grades\\

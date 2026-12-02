@@ -79,9 +79,11 @@ check 'student1 cannot change its login mapping (db_username)' denied 'permissio
   sql_as "${S1[@]}" "UPDATE users SET db_username='student2' WHERE db_username='student1';"
 check 'prof1 cannot delete grades' denied 'permission denied' \
   sql_as "${P1[@]}" "DELETE FROM grades WHERE course_id=101;"
-check 'prof1 cannot attribute a grade to another professor' denied 'row-level security' \
+check 'prof1 cannot attribute a grade to another professor' denied 'permission denied for table grades' \
   sql_as "${P1[@]}" "UPDATE grades SET graded_by=4 WHERE student_id=6 AND course_id=101;"
-check 'prof1 cannot move a grade into prof2 course' denied 'row-level security' \
+check 'prof1 cannot enter a new grade under another professor' denied 'row-level security' \
+  sql_as "${P1[@]}" "INSERT INTO grades(student_id,course_id,grade_value,graded_by) VALUES (9,101,10,4);"
+check 'prof1 cannot move a grade into prof2 course' denied 'permission denied for table grades' \
   sql_as "${P1[@]}" "UPDATE grades SET course_id=104 WHERE student_id=6 AND course_id=101;"
 check 'grade range is enforced (25 > 20)' denied 'violates check constraint' \
   sql_as "${P1[@]}" "UPDATE grades SET grade_value=25 WHERE student_id=6 AND course_id=101;"

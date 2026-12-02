@@ -1,15 +1,15 @@
-# Backup and recovery drill - 2026-12-02 09:31:50 UTC --destructive
+# Backup and recovery drill - 2026-12-02 12:21:28 UTC --destructive
 
 == 1. Fingerprint of the source database ==
-       ?column?       |                                                              count                                                               
-----------------------+----------------------------------------------------------------------------------------------------------------------------------
+       ?column?       |                                                                           count                                                                           
+----------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------
  database_connect_acl | admin_role=c/postgres,auditor_role=c/postgres,postgres=CTc/postgres,professor_role=c/postgres,student_role=c/postgres
- md5.audit_log        | 2a0b268b6b737373eddf397007d074e9
+ md5.audit_log        | 6b0318e79e19c4bf2aff11aca915282c
  md5.courses          | 3c4c380569357d386ac684f8ee7cbdaf
  md5.decrypted_phones | 3adb266ced1a70baa7bea125805d4046
  md5.enrollments      | a6d561bb162ab5d87e25eb66ef636d5b
- md5.grades           | 58b76053921931cfd0056ad9fb7e240c
- md5.users            | 1b0adba3a87b40b45dc8cfea22e4d24e
+ md5.grades           | 843c9fb941b00a50547b5e2807ddbf41
+ md5.users            | c7a5429ff106b91e90df00d81b42d4f2
  policies             | 18 1b9d6d9454c5768a83a1a05087348598
  rls.enabled_forced   | audit_log:true/true,courses:true/true,enrollments:true/true,grades:true/true,users:true/true
  rows.audit_log       | 59
@@ -17,12 +17,12 @@
  rows.enrollments     | 13
  rows.grades          | 10
  rows.users           | 16
- table_grants         | 9c6ed2d1b93d6fff93d5bd0a718d383b
- triggers             | courses_audit_trg,enrollments_audit_trg,enrollments_require_open_course,grades_audit_trg,users_audit_trg,users_phone_encrypt_trg
+ table_grants         | 31a8552c2695ab58eb6993094a3ec3f3
+ triggers             | courses_audit_trg,enrollments_audit_trg,enrollments_require_open_course,grades_audit_trg,grades_refresh_graded_at,users_audit_trg,users_phone_encrypt_trg
 (16 rows)
 
 == 2. Encrypted logical backup ==
-Encrypted backup: backups/logical/university_cms_20261202T093152Z.dump.gpg (53780 bytes)
+Encrypted backup: backups/logical/university_cms_20261202T122130Z.dump.gpg (55416 bytes)
 
 == 3. Simulated disaster: DROP DATABASE university_cms ==
 DROP DATABASE
@@ -31,14 +31,14 @@ psql: error: connection to server at "localhost" (::1), port 5432 failed: FATAL:
 PASS: database is really gone (denied as expected)
 
 
-== 4. Restore from backups/logical/university_cms_20261202T093152Z.dump.gpg ==
-university_cms_20261202T093152Z.dump.gpg: OK
+== 4. Restore from backups/logical/university_cms_20261202T122130Z.dump.gpg ==
+university_cms_20261202T122130Z.dump.gpg: OK
 DROP DATABASE
 NOTICE:  database "university_cms" does not exist, skipping
 CREATE DATABASE
 REVOKE
 GRANT
-Restored backups/logical/university_cms_20261202T093152Z.dump.gpg into university_cms
+Restored backups/logical/university_cms_20261202T122130Z.dump.gpg into university_cms
  table_name  | count 
 -------------+-------
  users       |    16
@@ -48,18 +48,18 @@ Restored backups/logical/university_cms_20261202T093152Z.dump.gpg into universit
  audit_log   |    59
 (5 rows)
 
-Restore took 5 s
+Restore took 6 s
 
 == 5. Fingerprint of the restored database ==
-       ?column?       |                                                              count                                                               
-----------------------+----------------------------------------------------------------------------------------------------------------------------------
+       ?column?       |                                                                           count                                                                           
+----------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------
  database_connect_acl | admin_role=c/postgres,auditor_role=c/postgres,postgres=CTc/postgres,professor_role=c/postgres,student_role=c/postgres
- md5.audit_log        | 2a0b268b6b737373eddf397007d074e9
+ md5.audit_log        | 6b0318e79e19c4bf2aff11aca915282c
  md5.courses          | 3c4c380569357d386ac684f8ee7cbdaf
  md5.decrypted_phones | 3adb266ced1a70baa7bea125805d4046
  md5.enrollments      | a6d561bb162ab5d87e25eb66ef636d5b
- md5.grades           | 58b76053921931cfd0056ad9fb7e240c
- md5.users            | 1b0adba3a87b40b45dc8cfea22e4d24e
+ md5.grades           | 843c9fb941b00a50547b5e2807ddbf41
+ md5.users            | c7a5429ff106b91e90df00d81b42d4f2
  policies             | 18 1b9d6d9454c5768a83a1a05087348598
  rls.enabled_forced   | audit_log:true/true,courses:true/true,enrollments:true/true,grades:true/true,users:true/true
  rows.audit_log       | 59
@@ -67,8 +67,8 @@ Restore took 5 s
  rows.enrollments     | 13
  rows.grades          | 10
  rows.users           | 16
- table_grants         | 9c6ed2d1b93d6fff93d5bd0a718d383b
- triggers             | courses_audit_trg,enrollments_audit_trg,enrollments_require_open_course,grades_audit_trg,users_audit_trg,users_phone_encrypt_trg
+ table_grants         | 31a8552c2695ab58eb6993094a3ec3f3
+ triggers             | courses_audit_trg,enrollments_audit_trg,enrollments_require_open_course,grades_audit_trg,grades_refresh_graded_at,users_audit_trg,users_phone_encrypt_trg
 (16 rows)
 
 == restored fingerprint is identical to the source (data, policies, grants, triggers) ==
@@ -102,6 +102,6 @@ PASS: admin1 still has no grade access after restore (denied as expected)
 PASS: encrypted columns still decrypt after restore (keys are outside the dump)
 
 == 6. Full access-control suite against the recovered database ==
-PASS: access-control suite passes after recovery (== Summary: 26 passed, 0 failed ==)
+PASS: access-control suite passes after recovery (== Summary: 30 passed, 0 failed ==)
 
 == Summary: 7 passed, 0 failed ==

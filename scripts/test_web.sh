@@ -70,6 +70,8 @@ post /professor/grade student_id=6 course_id=101 grade_value=16.50 >/dev/null
 check 'prof1 updates a grade in DBS101' ok 'found' page_has 'grade updated'
 post /professor/grade student_id=6 course_id=101 grade_value=25 >/dev/null
 check 'grade 25 rejected by CHECK constraint' ok 'found' page_has 'violates check constraint'
+post /attempt/3 >/dev/null
+check 'prof1 cannot backdate a grade' ok 'found' page_has 'permission denied for table grades'
 post /professor/grade student_id=13 course_id=103 grade_value=20 >/dev/null
 check 'prof1 cannot grade in prof2 course (RLS)' ok 'found' page_has 'row-level security policy for table'
 sign_out
@@ -103,6 +105,8 @@ post /admin/account/status student_id=7 account_status=graduated >/dev/null
 check 'admin1 marks student2 as graduated' ok 'found' page_has 'Set student account status: 1 row'
 post /attempt/4 >/dev/null
 check 'a professor cannot be marked as graduated (CHECK constraint)' ok 'found' page_has 'users_account_status_check'
+post /attempt/5 >/dev/null
+check 'admin1 cannot truncate enrollments' ok 'found' page_has 'permission denied for table enrollments'
 sign_out
 
 sign_in student1 student1_password

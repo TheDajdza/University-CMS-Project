@@ -52,8 +52,14 @@ check 'student1 cannot write a grade' denied 'permission denied' \
   sql_as "${S1[@]}" "UPDATE grades SET grade_value=20 WHERE student_id=6;"
 
 # --- Professor ------------------------------------------------------------
-check 'prof1 updates a grade in its course 101' ok '17\.25' \
-  sql_as "${P1[@]}" "UPDATE grades SET grade_value=17.25 WHERE student_id=6 AND course_id=101 RETURNING student_id, course_id, grade_value;"
+check 'prof1 updates a grade in its course 101 and PostgreSQL refreshes its timestamp' ok '17\.25 \| t' \
+  sql_as "${P1[@]}" "UPDATE grades SET grade_value=17.25 WHERE student_id=6 AND course_id=101 RETURNING student_id, course_id, grade_value, graded_at=now() AS refreshed;"
+
+check 'prof1 cannot change the student of a grade' denied 'permission denied for table grades' \
+  sql_as "${P1[@]}" "UPDATE grades SET student_id=9 WHERE student_id=6 AND course_id=101;"
+
+check 'prof1 cannot set graded_at directly' denied 'permission denied for table grades' \
+  sql_as "${P1[@]}" "UPDATE grades SET graded_at='2020-01-01' WHERE student_id=7 AND course_id=101;"
 
 check 'prof1 cannot update a grade in course 103 (prof2)' ok '\(0 rows\)' \
   sql_as "${P1[@]}" "UPDATE grades SET grade_value=1 WHERE student_id=6 AND course_id=103 RETURNING *;"
@@ -77,12 +83,18 @@ check 'admin1 cannot insert grades' denied 'permission denied' \
 check 'admin1 manages enrollments (insert and remove)' ok 'DELETE 1' \
   sql_as "${A1[@]}" "INSERT INTO enrollments(student_id,course_id) VALUES (15,101); DELETE FROM enrollments WHERE student_id=15 AND course_id=101;"
 
+check 'admin1 cannot truncate enrollments' denied 'permission denied for table enrollments' \
+  sql_as "${A1[@]}" "TRUNCATE enrollments;"
+
 check 'admin1 cannot read the audit log' denied 'permission denied' \
   sql_as "${A1[@]}" "SELECT * FROM audit_log;"
 
 # --- Auditor --------------------------------------------------------------
 check 'auditor1 reads the audit log' ok 'prof1 +\| UPDATE +\| grades' \
   sql_as "${AU[@]}" "SELECT log_id, db_username, action, table_name FROM audit_log ORDER BY log_id DESC LIMIT 10;"
+
+check 'auditor1 sees prof1 as the latest grade updater' ok '^ *prof1 *$' \
+  sql_as "${AU[@]}" "SELECT db_username FROM audit_log WHERE table_name='grades' AND action='UPDATE' ORDER BY log_id DESC LIMIT 1;"
 
 check 'auditor1 sets the reviewed flag' ok '\| t' \
   sql_as "${AU[@]}" "UPDATE audit_log SET reviewed=true WHERE log_id=(SELECT min(log_id) FROM audit_log) RETURNING log_id, reviewed;"

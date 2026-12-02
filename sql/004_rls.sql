@@ -118,17 +118,23 @@ WITH CHECK (true);
 GRANT SELECT (user_id, db_username, full_name, email, phone, role) ON users TO student_role;
 GRANT UPDATE (full_name, email, phone) ON users TO student_role;
 GRANT SELECT ON users TO professor_role;
-GRANT ALL ON users TO admin_role;
+REVOKE ALL ON users FROM admin_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users TO admin_role;
 
 GRANT SELECT ON courses TO student_role, professor_role;
-GRANT ALL ON courses TO admin_role;
+REVOKE ALL ON courses FROM admin_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON courses TO admin_role;
 
 GRANT SELECT, INSERT, DELETE ON enrollments TO student_role;
 GRANT SELECT ON enrollments TO professor_role;
-GRANT ALL ON enrollments TO admin_role;
+REVOKE ALL ON enrollments FROM admin_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON enrollments TO admin_role;
 
 GRANT SELECT ON grades TO student_role;
-GRANT SELECT, INSERT, UPDATE ON grades TO professor_role;
+GRANT SELECT ON grades TO professor_role;
+REVOKE INSERT, UPDATE ON grades FROM professor_role;
+GRANT INSERT (student_id, course_id, grade_value, graded_by) ON grades TO professor_role;
+GRANT UPDATE (grade_value) ON grades TO professor_role;
 
 GRANT SELECT, UPDATE (reviewed) ON audit_log TO auditor_role;
 GRANT SELECT ON student_directory TO professor_role;

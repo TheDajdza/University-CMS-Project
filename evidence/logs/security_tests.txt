@@ -1,4 +1,4 @@
-# Security tests - 2026-12-02 09:30:32 UTC
+# Security tests - 2026-12-02 12:19:56 UTC
 
 ########## 1. Encryption in transit (TLS) ##########
 == server has TLS enabled, TLS 1.3 minimum, SCRAM password hashing ==
@@ -55,9 +55,9 @@ PASS: group role student_role cannot log in (denied as expected)
 PASS: every login role has a SCRAM-SHA-256 verifier (no MD5 or plaintext)
 
 == failed logins are written to the server log ==
-postgres-1  | 2026-12-02 09:30:42.558 UTC [559] FATAL:  password authentication failed for user "student1"
-postgres-1  | 2026-12-02 09:30:43.405 UTC [566] FATAL:  password authentication failed for user "mallory"
-postgres-1  | 2026-12-02 09:30:44.261 UTC [573] FATAL:  password authentication failed for user "student_role"
+postgres-1  | 2026-12-02 12:20:05.814 UTC [621] FATAL:  password authentication failed for user "student1"
+postgres-1  | 2026-12-02 12:20:06.907 UTC [628] FATAL:  password authentication failed for user "mallory"
+postgres-1  | 2026-12-02 12:20:07.998 UTC [635] FATAL:  password authentication failed for user "student_role"
 PASS: failed logins are written to the server log
 
 ########## 3. Privilege escalation and policy bypass ##########
@@ -100,11 +100,15 @@ ERROR:  permission denied for table grades
 PASS: prof1 cannot delete grades (denied as expected)
 
 == prof1 cannot attribute a grade to another professor ==
-ERROR:  new row violates row-level security policy for table "grades"
+ERROR:  permission denied for table grades
 PASS: prof1 cannot attribute a grade to another professor (denied as expected)
 
-== prof1 cannot move a grade into prof2 course ==
+== prof1 cannot enter a new grade under another professor ==
 ERROR:  new row violates row-level security policy for table "grades"
+PASS: prof1 cannot enter a new grade under another professor (denied as expected)
+
+== prof1 cannot move a grade into prof2 course ==
+ERROR:  permission denied for table grades
 PASS: prof1 cannot move a grade into prof2 course (denied as expected)
 
 == grade range is enforced (25 > 20) ==
@@ -188,9 +192,9 @@ PASS: all audit snapshots are ciphertext
 ------------------------------------------------------------------------------
  -----BEGIN PGP MESSAGE-----                                                 +
                                                                              +
- ww0ECQMCaKC0tJPlG8l40j0Bb7J6sXZTJ4l3B1VMH2E9d/i8uCj8aeG1VFgAi5st1+ZnsfyN1W8W+
- S5eLYfVxVHGEyqatwJuBC7XxPA6l                                                +
- =K7EG                                                                       +
+ ww0ECQMCEwir4ym6G51g0j0B0VMaA1zRc3yO4FkfxYPaT2bWjb6r5sfWilXlnwYFilo3URcdNP0a+
+ Iss6VqcvKYAn/MZvPWvxwnOQJ4JX                                                +
+ =e5fV                                                                       +
  -----END PGP MESSAGE-----                                                   +
  
 (1 row)
@@ -206,7 +210,7 @@ PASS: student1 decrypts its own phone
 == auditor1 decrypts an audit snapshot ==
                                                                  decrypt_audit                                                                  
 ------------------------------------------------------------------------------------------------------------------------------------------------
- {"student_id":6,"course_id":101,"grade_value":16.50,"graded_by":3,"graded_by_role":"professor","graded_at":"2026-12-02T09:30:15.021148+00:00"}
+ {"student_id":6,"course_id":101,"grade_value":16.50,"graded_by":3,"graded_by_role":"professor","graded_at":"2026-12-02T12:19:35.173577+00:00"}
 (1 row)
 PASS: auditor1 decrypts an audit snapshot
 
@@ -255,7 +259,7 @@ gpg: AES256.CFB encrypted data
 gpg: encrypted with 1 passphrase
 # off=0 ctb=8c tag=3 hlen=2 plen=13
 :symkey enc packet: version 4, cipher 9, aead 0, s2k 3, hash 8
-	salt 4688451555FE5BBA, count 15728640 (222)
+	salt 1CB1C779ADFA8CCB, count 15728640 (222)
 PASS: logical backup is an OpenPGP AES-256 message
 
 == logical backup decrypts to a valid pg_dump archive ==
@@ -269,7 +273,7 @@ gpg: decryption failed: Bad session key
 PASS: logical backup cannot be decrypted with a wrong passphrase (denied as expected)
 
 == logical backup checksum verifies ==
-university_cms_20261202T093122Z.dump.gpg: OK
+university_cms_20261202T122055Z.dump.gpg: OK
 PASS: logical backup checksum verifies
 
 == WAL archiving succeeds with no failures ==
@@ -284,7 +288,7 @@ gpg: AES256.CFB encrypted data
 gpg: encrypted with 1 passphrase
 # off=0 ctb=8c tag=3 hlen=2 plen=13
 :symkey enc packet: version 4, cipher 9, aead 0, s2k 3, hash 10
-	salt 552C67763357E135, count 26214400 (233)
+	salt EDE035F6C1157C1C, count 20971520 (228)
 PASS: archived WAL segment is encrypted
 
-== Summary: 54 passed, 0 failed ==
+== Summary: 55 passed, 0 failed ==
