@@ -66,7 +66,17 @@ All suites run against a real container over TLS with SCRAM logins. Each check s
 | [`test_pitr.sh`](../scripts/test_pitr.sh) | 6 | Point-in-time recovery: a compromised professor account zeroes the DBS101 grades. A separate cluster is rebuilt from the encrypted base backup and WAL archive up to the restore point just before the incident. It keeps the legitimate post-backup change and contains none of the tampering. | [pitr_test.txt](logs/pitr_test.txt) |
 | [`test_web.sh`](../scripts/test_web.sh) | 39 | The demo web interface signs in each role with its own PostgreSQL login. It checks allowed actions, cancelling and reopening a course, graduating and reactivating a student, forbidden actions (refused by grants, RLS and CHECK constraints), a search-box injection payload, the SQL console running as the user, the CSRF rejection and the security headers. | [web_smoke_test.txt](logs/web_smoke_test.txt) |
 
-**SQL injection.** Injection is tested mainly at the database boundary. The tests run the SQL an injected string would produce, under a real student login. RLS still limits a tautology (`OR 1=1`) to the caller's own rows. UNION and stacked-query payloads fail on missing privileges, and a parameterised statement treats the payload as data. The demo web interface binds all form input as parameters, and the web suite sends an injection payload through its course search. Its other forms are not attacked individually.
+**SQL injection.** Injection is tested mainly at the database boundary. The tests run the SQL an injected string would produce, under a real student login. RLS still limits a tautology (`OR 1=1`) to the caller's own rows. UNION and stacked-query payloads fail on missing privileges, and a parameterised statement treats the payload as data. The demo web interface binds all form input as parameters, and the web suite sends an injection payload through its course search. The fuzzing demo below also attacks the login and the student forms.
+
+### Fuzzing demo
+
+[`test_fuzz.sh`](../scripts/test_fuzz.sh) generates 56 inputs from two Fandango grammars ([`payloads.fan`](../fuzz/payloads.fan), [`sql.fan`](../fuzz/sql.fan)) with a fixed seed and checks 10 selected rules ([`fuzz.py`](../fuzz/fuzz.py)) on a disposable copy. Other students' phones and grades are replaced by canaries first, so a leak is recognised wherever it appears. In the recorded run 9 rules held (322 checks in total): no attack signs in, HTML is escaped, no other student's data appears, no delayed page, wrong CSRF tokens refused, redirects stay on the site, search is literal, other people's data unchanged, and tables, policies and grants unchanged.
+
+One rule broke, and is **not fixed**: a phone starting with `-----BEGIN PGP MESSAGE-----` is taken for ciphertext by `crypto.is_encrypted` and stored unencrypted. `decrypt_pii` then fails and the admin page shows an error until the phone is changed (8 of 16 inputs).
+
+Other known bugs, outside the 10 rules and not fixed: unusual characters in the CSRF field or a NUL character in the login give HTTP 500; a student can insert their own enrollment as `dropped`, because `enrollments_student_insert` does not check `status`; and e-mail addresses are not validated.
+
+A rule that held is evidence, not proof. Full output: [fuzz_tests.txt](logs/fuzz_tests.txt).
 
 ### Backup strategy
 

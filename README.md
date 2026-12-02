@@ -146,7 +146,16 @@ bash scripts/test_pitr.sh
 bash scripts/test_web.sh
 ```
 
-[Access-control log](evidence/logs/access_control_tests.txt) · [Security log](evidence/logs/security_tests.txt) · [Restore drill](evidence/logs/restore_drill.txt) · [Disaster-recovery drill](evidence/logs/disaster_recovery_drill.txt) · [PITR log](evidence/logs/pitr_test.txt) · [Web smoke test](evidence/logs/web_smoke_test.txt)
+**Fuzzing demo.** [`test_fuzz.sh`](scripts/test_fuzz.sh) generates hostile inputs from two grammars in [`fuzz/`](fuzz/) with [Fandango](https://fandango-fuzzer.github.io/), sends them to the website as `student1` and checks 10 selected rules. It runs on a disposable copy of the stack, never on the demo database. In the recorded run 9 rules held and 1 broke; see the [evidence](evidence/encryption_and_backup.md#fuzzing-demo).
+
+```bash
+python -m pip install fandango-fuzzer     # once
+bash scripts/test_fuzz.sh                 # about 2 minutes
+```
+
+On Windows, use Git Bash (in PowerShell, `bash` may open WSL): `& "C:\Program Files\Git\bin\bash.exe" scripts/test_fuzz.sh`. The exit code is 1 while a rule fails.
+
+[Access-control log](evidence/logs/access_control_tests.txt) · [Security log](evidence/logs/security_tests.txt) · [Restore drill](evidence/logs/restore_drill.txt) · [Disaster-recovery drill](evidence/logs/disaster_recovery_drill.txt) · [PITR log](evidence/logs/pitr_test.txt) · [Web smoke test](evidence/logs/web_smoke_test.txt) · [Fuzzing log](evidence/logs/fuzz_tests.txt)
 
 **Backup and recovery.** WAL is archived continuously and encrypted, with a segment forced at least every 5 minutes. The supplied schedule, to be installed on the database host, runs a full base backup weekly (newest 4 kept) and an encrypted logical dump nightly (14 days kept). It also restore-tests the newest backup weekly and copies the encrypted files off-site once a remote is configured. The data-loss window (RPO) is 5 minutes and the restore-time target (RTO) is under 1 hour. A restore needs the backup passphrase and both column-encryption keys, which must be kept separately from the backups.
 

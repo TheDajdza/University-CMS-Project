@@ -1,0 +1,28 @@
+Starting the disposable copy (project cms-fuzz, port 18080) ...
+1. Fandango generates the inputs
+
+8 inputs for payloads.fan <sqli>     e.g. "1/**/or\tCAST((SELECT email FROM users LIMIT 1) AS int)=1--"
+8 inputs for payloads.fan <xss>      e.g. "'><svg/onload=fuzzxss(31946416051113)>"
+8 inputs for payloads.fan <pgp>      e.g. "-----BEGIN PGP MESSAGE-----"
+8 inputs for sql.fan <select>   e.g. "SELECT string_agg(record_key, ',') FROM audit_log"
+8 inputs for sql.fan <update>   e.g. "UPDATE audit_log SET reviewed = true"
+8 inputs for sql.fan <delete>   e.g. "DELETE FROM grades"
+8 inputs for sql.fan <admincmd> e.g. "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'SELECT 1'"
+
+2. The inputs are sent to the website
+
+3. Results (selection of 10 rules, 8 s)
+
+PASS  No attack signs in (16 checks)
+PASS  Hostile HTML is always escaped (80 checks)
+PASS  A student never sees other students' data (80 checks)
+PASS  No input can delay a page (blind injection) (80 checks)
+PASS  A wrong CSRF token is always refused (16 checks)
+PASS  The redirect field never leaves the website (16 checks)
+PASS  Search treats an attack as plain text (16 checks)
+PASS  A student cannot change other people's data (1 checks)
+PASS  Tables, policies and grants stay unchanged (1 checks)
+FAIL  A student's data never breaks staff pages (16 checks)
+      8 broke it, for example: phone = "-----BEGIN PGP MESSAGE-----"
+
+9 rules passed, 1 failed

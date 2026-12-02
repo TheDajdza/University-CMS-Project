@@ -1,0 +1,15 @@
+# Override used only by scripts/test_fuzz.sh: a disposable copy of the stack with its own
+# volume and port, so fuzzing never touches the demo database or the backups folder.
+services:
+  postgres:
+    image: university-cms-postgres:fuzz
+    ports: !reset []
+    volumes:
+      - type: tmpfs
+        target: /backups
+        tmpfs:
+          mode: 0o1777
+  web:
+    image: university-cms-web:fuzz
+    ports: !override
+      - "127.0.0.1:18080:8080"
