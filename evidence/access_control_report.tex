@@ -61,6 +61,8 @@ The schema prevents a professor role from being used as a student and vice versa
 \subsection{Sensitive operations}
 Grade updates are limited to professors teaching the course and to professors' own identity. Students may read only own grades and enrollments. Students may update only their own contact fields. Administrators may manage users, courses and enrollments but have no grade privilege. An auditor may read the audit log and update only the \texttt{reviewed} flag.
 
+Administrators cancel a course by setting its status to \texttt{cancelled}. The enrollment trigger rejects new student--course associations and preserves existing enrollments and grades. Administrators can mark a student's account as \texttt{graduated}, which blocks student data access through row-level security and preserves academic records for authorized staff. PostgreSQL login management belongs to the database operator. Foreign keys govern hard deletion of referenced records.
+
 \section{Tests and evidence}
 All tests below were performed against a fresh PostgreSQL 16 container initialized from the repository SQL files.
 
@@ -75,6 +77,8 @@ Professor updates own-course grade & Pass & Course 101 grade was updated by prof
 Professor updates another professor's course & Pass/denied & Course 103 update affected zero rows\\
 Administrator reads grades & Pass/denied & Permission denied for table grades\\
 Administrator inserts a grade & Pass/denied & Permission denied for table grades\\
+Administrator cancels a course & Pass & New enrollments were rejected and assigned professors retained access to grades\\
+Administrator marks a student as graduated & Pass & Student reads and writes were blocked and assigned professors retained access to the records\\
 Representative data counts & Pass & 10 students, 3 professors, 2 admins, 5 courses, 13 enrollments and 10 grades\\
 Backup and restore & Pass & Custom-format dump restored into a separate database; 10 grades recovered\\
 \bottomrule

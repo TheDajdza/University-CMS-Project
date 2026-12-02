@@ -46,8 +46,8 @@ For a stock-image comparison, run the same query against a fresh `postgres:16-al
 
 | Object | Level | What drives the classification |
 |---|---|---|
-| `users` | L3 | Names, emails and phone numbers identify people. The role and `db_username` mapping influence which rows an authenticated database login can access. Role password verifiers live in PostgreSQL's role catalogue. |
-| `courses` | L1 catalogue, L2 assignment | Course codes and titles are routine. The professor assignment links a course to a staff identity and controls who can read and write grades, which makes the assignment column L2 and assignment writes L3. |
+| `users` | L3 | Names, emails and phone numbers identify people. The role, account status, and `db_username` mapping influence which rows an authenticated database login can access. Role password verifiers live in PostgreSQL's role catalogue. |
+| `courses` | L1 catalogue, L2 assignment | Course codes, titles, and open or cancelled status are routine catalogue data. Changing the status controls enrollment and is L3. The professor assignment links a course to a staff identity and controls who can read and write grades, which makes the assignment column L2 and assignment writes L3. |
 | `enrollments` | L2 | Student, course and status together disclose an individual's academic participation. These records also establish which course memberships can receive a grade. |
 | `grades` | L3 | A mark linked to a student, course, grader and timestamp exposes individual academic performance. Accurate grades are needed for academic decisions. |
 | `audit_log` | L3 | `record_key` holds a full row snapshot, including personal data and grades when changes affect those tables. Actor, action and time support investigations and require integrity protection. An auditor's log access therefore includes historical grade values and personal data. |
@@ -60,19 +60,20 @@ The levels below reflect the highest confidentiality, integrity, or availability
 
 | Actor and object | Read (SELECT) | Insert | Update | Delete |
 |---|---|---|---|---|
-| Student · `users` | L3 own profile | — | L3 own name, email and phone | — |
-| Student · `courses` | L1 codes/titles, L2 assignment fields | — | — | — |
-| Student · `enrollments` | L2 own | L2 own | — | L2 own ungraded |
-| Student · `grades` | L3 own | — | — | — |
+| Active student · `users` | L3 own profile | — | L3 own name, email and phone | — |
+| Active student · `courses` | L1 codes, titles and status, L2 assignment fields | — | — | — |
+| Active student · `enrollments` | L2 own | L2 own in open courses | — | L2 own ungraded |
+| Active student · `grades` | L3 own | — | — | — |
 | Student · `audit_log` | — | — | — | — |
+| Graduated student · all project tables | Blocked by RLS or grants | Blocked | Blocked | Blocked |
 | Professor · `users` | L3 full rows for students in assigned courses | — | — | — |
-| Professor · `courses` | L1 codes/titles, L2 assignment fields for assigned courses | — | — | — |
+| Professor · `courses` | L1 codes, titles and status, L2 assignment fields for assigned courses | — | — | — |
 | Professor · `enrollments` | L2 assigned courses | — | — | — |
 | Professor · `grades` | L3 assigned courses | L3 enrolled student, assigned course, own grader ID | L3 assigned course, resulting row must satisfy insert checks | — |
 | Professor · `audit_log` | — | — | — | — |
-| Administrator · `users` | L3 all | L3 accounts and login mapping | L3 accounts and login mapping | L3 if references permit |
-| Administrator · `courses` | L1 codes/titles, L2 assignment fields | L3 creates a teaching assignment | L2 catalogue edits, L3 teaching assignment | L3 if references permit |
-| Administrator · `enrollments` | L2 all | L2 all | L2 status, L3 changing the student/course association | L3 if references permit |
+| Administrator · `users` | L3 all | L3 accounts and login mapping | L3 accounts, login mapping, and graduation-based deactivation | L3 if references permit |
+| Administrator · `courses` | L1 codes, titles and status, L2 assignment fields | L3 creates a teaching assignment | L2 catalogue edits, L3 cancellation and teaching assignment | L3 when there are no enrollments |
+| Administrator · `enrollments` | L2 all | L2 open courses | L2 status, L3 changing the student/course association subject to course status | L3 when there is no grade |
 | Administrator · `grades` | — | — | — | — |
 | Administrator · `audit_log` | — | — | — | — |
 | Auditor · `users` | — | — | — | — |
@@ -84,6 +85,12 @@ The levels below reflect the highest confidentiality, integrity, or availability
 | PostgreSQL superuser · all objects | L3 reads across role boundaries | L3 writes across role boundaries | L3 can change data and policies | L3 can delete protected rows and audit evidence |
 
 The professor directory has the same L3 read classification. `admin_role` has `GRANT ALL` on `users`, `courses` and `enrollments`. In addition to CRUD this includes privileges such as `TRIGGER` and `TRUNCATE`, which carry L3 integrity or availability impact. Direct grade access is withheld, but administrator changes to login mappings or course assignments can alter the authorization inputs used by RLS. [RLS policies and grants](../sql/004_rls.sql) · [Privileges](https://www.postgresql.org/docs/16/ddl-priv.html)
+
+### Course and student lifecycle
+
+Administrators cancel a course by setting its status to `cancelled`. The catalogue retains the course and displays its status. The enrollment trigger rejects inserts and changes to a student/course key that would create a new enrollment in a cancelled course. The trigger locks the course row so cancellation and enrollment serialize. Existing grades and enrollments remain in place, and the original foreign keys continue to govern hard deletion. [Schema and trigger](../sql/001_schema.sql)
+
+Administrators mark graduation by setting the student's account status to `graduated`. The login identity helper resolves only active accounts, so student RLS filters every project data path granted to that role, including catalogue reads. The enrollment and grade references are kept, and authorized staff retain their scoped access. The PostgreSQL login itself remains under the database operator's control. [Row policies](../sql/004_rls.sql) · [Lifecycle tests](../scripts/test_lifecycle.sql)
 
 ### Threat assessment
 
@@ -109,4 +116,4 @@ Ratings assume a deployment with real student data. **High** indicates potential
 
 ![Chen entity relationship diagram showing users and their roles, courses, enrollments, grades, and the audit log](entity_relationship_diagram.svg)
 
-*Figure 2. Entity relationship diagram in Chen notation.* The student and course identify each enrollment. The enrollment identifies its optional grade, and the GRADES relationship represents the grade's `graded_by` foreign key to a professor. The numbers give the minimum and maximum participation per entity. The dashed REVIEWS relationship allows any auditor to review any entry. The database stores a review flag and the audit event's actor name, and the figure shows all seven audit fields. [Original Part 1 figures](../Instructions/Database_Project.pdf) · [Implemented schema](../sql/001_schema.sql)
+*Figure 2. Entity relationship diagram in Chen notation.* The student and course identify each enrollment. The enrollment identifies its optional grade, and the GRADES relationship represents the grade's `graded_by` foreign key to a professor. The numbers give the minimum and maximum participation per entity. The dashed MANAGES links show the administrator's permissions on users, courses, and enrollments. The dashed REVIEWS link allows any auditor to review any entry. The database stores a review flag and the audit event's actor name, and the figure shows all seven audit fields. [Original Part 1 figures](../Instructions/Database_Project.pdf) · [Implemented schema](../sql/001_schema.sql)

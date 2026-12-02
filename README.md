@@ -38,24 +38,37 @@ We reworked the design to include the sensitivity of the stored data and of the 
 
 | Sensitivity | Stored data and actions |
 |---|---|
-| Routine | Course codes and titles, including catalogue reads |
+| Routine | Course codes, titles, and status, including catalogue reads |
 | Confidential | Enrollment records and professor assignments, including scoped reads and ordinary enrollment changes |
-| Restricted | Grades, user profiles, login mappings, and audit snapshots, including grade changes, teaching reassignments, and audit review |
+| Restricted | Grades, user profiles, login mappings, and audit snapshots, including grade changes, course cancellation, teaching reassignments, access deactivation, and audit review |
 
 We used the design and the default configuration review to identify threats. The assessment covers cross-student grade access, cross-course grade changes, administrator misuse, SQL injection in a future application, network interception, stolen backups, weak credentials, privileged insiders, and audit disclosure or misattribution. In Docker, a grade change made by `prof1` was recorded under `postgres`, and the audit entry retained the grade value. [Full data and action classification and threat assessment](evidence/design_and_threats.md) · [Docker audit evidence](evidence/logs/docker_baseline.txt)
 
 ### 4 Access Control
 
-We implemented role-based access control using PostgreSQL group roles and grants. Row-level security (RLS) controls which records an actor can access. The `users.db_username` field maps logins to user records. The RLS identity helper uses `session_user`, and the student profile policies compare the login mapping with `current_user`.
+We use PostgreSQL group roles and grants for role-based access control. Student and professor row policies use an identity helper that resolves `session_user` to an active user record.
 
 | Actor and PostgreSQL role | Permitted actions |
 |---|---|
-| Student · `student_role` | Read the catalogue and their own profile, enrollments, and grades. Update their own name and contact details, enroll themselves, and drop their own ungraded enrollment. |
+| Active student · `student_role` | Read the catalogue, including cancelled courses, and their own profile, enrollments, and grades. Update their own name and contact details, enroll themselves in open courses, and drop their own ungraded enrollment. |
+| Graduated student · `student_role` | Student access to the catalogue, profile, enrollments, and grades is blocked. |
 | Professor · `professor_role` | Read assigned courses, their enrollments, and the corresponding student profiles. Read, insert, and update grades for enrolled students in assigned courses. |
-| Administrator · `admin_role` | Manage users, courses, professor assignments, and enrollments. Grade-table access is denied. |
+| Administrator · `admin_role` | Manage users, courses, professor assignments, and enrollments. Cancel courses and deactivate student access at graduation. Delete users, courses, and enrollments where foreign keys permit. Grade-table access is denied. |
 | Auditor · `auditor_role` | Read audit events and update the `reviewed` flag. |
 
 The `student_directory` view exposes selected fields for students in a professor's assigned courses. Professors also have a base-table grant that exposes full user rows within that scope. Administrators have broad privileges on the three tables they manage. These differences from the original design are documented in the threat assessment. [Roles](sql/002_roles.sql) · [Grants and policies](sql/004_rls.sql) · [Access-control report](evidence/access_control_report.tex)
+
+#### Course cancellation and graduation
+
+The following examples use the demo records and run as a CMS administrator.
+
+```sql
+UPDATE courses SET status = 'cancelled' WHERE course_code = 'NET202';
+UPDATE users SET account_status = 'graduated' WHERE db_username = 'student2' AND role = 'student';
+```
+
+- **Cancel a course.** The catalogue shows it as cancelled, and PostgreSQL rejects new enrollments from students and administrators. Existing enrollments and grades remain available through their normal permissions. A course can be hard-deleted when it has no enrollments.
+- **Mark a student as graduated.** Student reads and writes are blocked once the transaction sees the status change. Academic history remains available to staff within their existing permissions. The database operator manages PostgreSQL logins and can end sessions if immediate disconnection is required.
 
 ### 5 Database Setup
 
@@ -67,7 +80,15 @@ From the repository root, start the database with Docker Compose.
 docker compose up -d
 ```
 
-Docker applies the [four SQL files](sql/README.txt) in filename order when the database volume is empty. To reinitialize a demo database from the seed data, run `docker compose down -v` and then `docker compose up -d`. Removing the volume deletes the current database contents.
+Docker applies the [four SQL files](sql/README.txt) in filename order when the database volume is empty. For a database initialized before the cancellation and graduation changes, apply the schema and RLS together from the repository root. This preserves existing records and defaults existing courses to open and accounts to active.
+
+```bash
+cat sql/001_schema.sql sql/004_rls.sql |
+  docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 \
+    -U postgres -d university_cms --single-transaction --file=-
+```
+
+To reinitialize a disposable demo database from the seed data, run `docker compose down -v` and then `docker compose up -d`. Removing the volume deletes the current database contents.
 
 | Demonstration login | Password | Role |
 |---|---|---|
@@ -90,7 +111,7 @@ We identified grades, personal information, audit snapshots, and backups as data
 
 ### 7 Testing, Backup & Recovery
 
-**Testing.** We ran the access-control suite through Docker Compose. It verified that students are limited to their own records, professors can edit grades within their assigned courses, administrator grade access is denied, and the auditor can read entries and set the review flag.
+**Testing.** Run the suite against a seeded demo database. It covers student, professor, administrator, and auditor access, including rejected enrollments in cancelled courses and blocked student access after graduation. The lifecycle tests also verify that professors retain access to the academic records and roll back the test changes.
 
 ```bash
 bash scripts/test_access_control.sh

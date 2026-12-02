@@ -103,4 +103,7 @@ run_as auditor1 auditor1_password "UPDATE audit_log SET reviewed=true WHERE log_
 expect_zero_or_error 'student1 cannot read audit log' student1 student1_password \
   "SELECT * FROM audit_log;"
 
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+exec_psql postgres postgres < "$SCRIPT_DIR/test_lifecycle.sql"
+
 echo '== all access-control tests completed =='

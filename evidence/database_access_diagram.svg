@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780" role="img" aria-labelledby="title description">
   <title id="title">Database access and action sensitivity by role</title>
-  <desc id="description">Each actor has a separate set of arrows to permitted tables only. The arrows give the CRUD operations, their L1 to L3 sensitivities, and their scope. Three callouts show risks at the connection, superuser, and backup boundaries.</desc>
+  <desc id="description">Arrows connect each role to permitted tables and show action sensitivity and scope. Only active students have student access. Administrators can cancel courses and mark students as graduated. Three callouts show risks at the connection, superuser, and backup boundaries.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 8 7" refX="7" refY="3.5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0 0L8 3.5L0 7Z" fill="#234c71"/>
@@ -65,9 +65,9 @@
     <text class="label" x="1071" y="166">L3</text>
   </g>
 
-  <g id="student" aria-label="Student access">
+  <g id="student" aria-label="Active student access">
     <rect class="actor" x="37" y="183" width="164" height="36" rx="4"/>
-    <text class="role-name" x="119" y="207">STUDENT</text>
+    <text class="role-name" x="119" y="207">ACTIVE STUDENT</text>
     <path class="branch" d="M201 201H881"/>
     <g data-table="users">
       <path class="allowed" d="M311 201V222"/>
@@ -80,14 +80,14 @@
       <path class="allowed" d="M501 201V222"/>
       <rect class="permission" x="408" y="225" width="186" height="66" rx="3"/>
       <text class="action" x="501" y="246">R L1/L2</text>
-      <text class="scope" x="501" y="265">All courses</text>
+      <text class="scope" x="501" y="265">All courses and status</text>
     </g>
     <g data-table="enrollments">
       <path class="allowed" d="M691 201V222"/>
       <rect class="permission" x="598" y="225" width="186" height="66" rx="3"/>
       <text class="action" x="691" y="246">C/R/D L2</text>
-      <text class="scope" x="691" y="265">Own enrollments</text>
-      <text class="scope" x="691" y="282">D ungraded only</text>
+      <text class="scope" x="691" y="265">C own, open courses only</text>
+      <text class="scope" x="691" y="282">R own · D own ungraded</text>
     </g>
     <g data-table="grades">
       <path class="allowed" d="M881 201V222"/>
@@ -138,19 +138,20 @@
       <rect class="permission" x="218" y="451" width="186" height="72" rx="3"/>
       <text class="action" x="311" y="474">C/R/U/D L3</text>
       <text class="scope" x="311" y="495">All accounts and mappings</text>
+      <text class="scope" x="311" y="512">U mark students graduated</text>
     </g>
     <g data-table="courses">
       <path class="allowed" d="M501 427V448"/>
       <rect class="permission" x="408" y="451" width="186" height="72" rx="3"/>
       <text class="action" x="501" y="473">R L1/L2 · C/D L3</text>
       <text class="scope" x="501" y="494">U catalogue L2</text>
-      <text class="scope" x="501" y="512">U professor assignment L3</text>
+      <text class="scope" x="501" y="512">U cancel or reassign L3</text>
     </g>
     <g data-table="enrollments">
       <path class="allowed" d="M691 427V448"/>
       <rect class="permission" x="598" y="451" width="186" height="72" rx="3"/>
       <text class="action" x="691" y="473">C/R L2 · D L3</text>
-      <text class="scope" x="691" y="494">U status L2</text>
+      <text class="scope" x="691" y="494">C open courses · U status L2</text>
       <text class="scope" x="691" y="512">U student/course link L3</text>
     </g>
   </g>

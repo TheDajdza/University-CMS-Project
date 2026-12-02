@@ -117,4 +117,31 @@ UPDATE 1
 == student1 cannot read audit log ==
 ERROR:  permission denied for table audit_log
 PASS: student1 cannot read audit log denied
+BEGIN
+== students cannot change course or account status ==
+SET
+DO
+RESET
+== an administrator can cancel a course and existing enrollments remain ==
+SET
+DO
+RESET
+== students can see a cancelled course but cannot enroll in it ==
+SET
+DO
+RESET
+== an administrator can mark a student as graduated ==
+SET
+DO
+RESET
+== graduation blocks all student reads and writes ==
+SET
+DO
+RESET
+== an assigned professor retains access to both sets of academic records ==
+SET
+DO
+RESET
+ROLLBACK
+== course cancellation and graduation tests passed ==
 == all access-control tests completed ==
